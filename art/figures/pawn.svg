@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 128">
+<style>.team{fill:#3b78d8}.team-shade{fill:#28539a}</style>
+<path d="M18 110Q18 101 48 101Q78 101 78 110L78 114C78 127 18 127 18 114L18 110Z" class="team-shade" stroke="#2b2118" stroke-width="2"/>
+<ellipse cx="48" cy="110" rx="30" ry="9" class="team" stroke="#2b2118" stroke-width="2"/>
+<ellipse cx="48" cy="110" rx="22" ry="6" class="team-shade"/>
+<path d="M30 108L34 78Q36 70 48 70Q60 70 62 78L66 108Q48 114 30 108Z" fill="#7d7f86" stroke="#2b2118" stroke-width="2"/>
+<path d="M50 71Q60 71 62 78L66 108Q58 111 52 111Z" fill="#5a5c63"/>
+<path d="M33 86Q48 92 63 86L64 94Q48 100 32 94Z" class="team" stroke="#2b2118" stroke-width="2"/>
+<path d="M52 91Q58 90 63 86L64 94Q58 97 52 98Z" class="team-shade"/>
+<circle cx="48" cy="54" r="17" fill="#f2c9a0" stroke="#2b2118" stroke-width="2"/>
+<path d="M52 38Q65 42 65 54Q65 66 52 70Q60 62 60 54Q60 45 52 38Z" fill="#d9a27a"/>
+<path d="M31 50Q32 36 48 36Q63 36 65 50Q56 44 48 46Q38 44 31 50Z" fill="#6b4226" stroke="#2b2118" stroke-width="2"/>
+<circle cx="42" cy="56" r="2" fill="#2b2118"/>
+<circle cx="53" cy="56" r="2" fill="#2b2118"/>
+</svg>

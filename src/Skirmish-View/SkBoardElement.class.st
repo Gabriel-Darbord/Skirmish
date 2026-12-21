@@ -1,0 +1,541 @@
+"
+I draw a SkBoardMap. A click does not select or walk a unit, as it does in IsoMapElement: I tell my cell action which battle cell was clicked, the cell of the unit when a unit was, and the battle decides what the click does.
+
+SkBattleView outlines a fighter with `showSelection:`, which also tints the cells where its map says the battle accepts the chosen action: a move, or a spell. Unlike IsoMapElement, I tint the fighter's own cell when a spell may be cast there. SkBattleView moves a fighter with `slide:to:then:`.
+
+When the chosen spell has an area, hovering a tinted cell also tints in orange every cell its blast would hit. The map says which cells; `blastMarkers` holds their tints.
+
+What an AI noted on a cell I outline in amber on the cell, and show in an amber tag hanging from its front corner, above the fighters and below the badges. `noteTags` holds the tags.
+"
+Class {
+	#name : 'SkBoardElement',
+	#superclass : 'IsoMapElement',
+	#instVars : [
+		'cellAction',
+		'blastMarkers',
+		'noteTags',
+		'glowMarkers'
+	],
+	#category : 'Skirmish-View',
+	#package : 'Skirmish-View'
+}
+
+{ #category : 'colors' }
+SkBoardElement class >> blastColor [
+	"The tint of the cells a blast would hit."
+
+	^ Color r: 1.0 g: 0.55 b: 0.15
+]
+
+{ #category : 'colors' }
+SkBoardElement class >> colorOfSpell: aSpell [
+	"The colour of what aSpell does: damage first, then healing, then the rest."
+
+	aSpell damage > 0 ifTrue: [ ^ self damageColor ].
+	aSpell heal > 0 ifTrue: [ ^ self healColor ].
+	^ self effectColor
+]
+
+{ #category : 'colors' }
+SkBoardElement class >> damageColor [
+	"The glow of a spell that deals damage, and the numbers of the HP lost."
+
+	^ Color r: 1.0 g: 0.42 b: 0.25
+]
+
+{ #category : 'colors' }
+SkBoardElement class >> effectColor [
+	"The glow of a spell that neither deals damage nor heals, and the names of the statuses given."
+
+	^ Color r: 0.72 g: 0.5 b: 1.0
+]
+
+{ #category : 'accessing' }
+SkBoardElement class >> figureHeight [
+	"How high a figure or an upright decoration stands, in pixels: SkBoardMap gives its entities this height."
+
+	^ 44
+]
+
+{ #category : 'colors' }
+SkBoardElement class >> fogColor [
+	"The veil over the cells the viewer does not see."
+
+	^ Color black alpha: 0.45
+]
+
+{ #category : 'colors' }
+SkBoardElement class >> freeBeaconColor [
+	"The ring of a beacon nobody holds."
+
+	^ Color r: 0.82 g: 0.82 b: 0.78
+]
+
+{ #category : 'colors' }
+SkBoardElement class >> healColor [
+	"The glow of a spell that heals, and the numbers of the HP given back."
+
+	^ Color r: 0.35 g: 0.9 b: 0.45
+]
+
+{ #category : 'colors' }
+SkBoardElement class >> noteColor [
+	"The colour of what an AI notes on the board: no tint of the game's own uses it."
+
+	^ Color r: 1.0 g: 0.8 b: 0.25
+]
+
+{ #category : 'building' }
+SkBoardElement >> addBadgeFor: anEntity [
+	"Add its badge, as wide as its text needs, widened at its right end by an icon for each of its statuses. The text is centred both ways in the rest of the badge, as Bloc measures it: IsoTiles puts it 3 pixels from the top, which leaves it high. A badge is not laid out yet: its size and position are read from its constraints."
+
+	| kinds badge wide width more size |
+	super addBadgeFor: anEntity.
+	badge := entityBadges at: anEntity.
+	wide := badge constraints horizontal resizer size.
+	width := anEntity badgeText size * 6 + 16.
+	kinds := map statusesOf: anEntity name.
+	size := 16.
+	more := kinds size * (size + 2).
+	badge layout: BlFrameLayout new.
+	badge children first constraintsDo: [ :c |
+			c frame horizontal alignCenter.
+			c frame vertical alignCenter.
+			c margin: (BlInsets right: more) ].
+	kinds withIndexDo: [ :kind :index |
+			badge addChild: (((SkArt iconOf: kind) asElementOfHeight: size)
+					 constraintsDo: [ :c |
+							 c frame horizontal alignLeft.
+							 c frame vertical alignCenter.
+							 c margin: (BlInsets left: width - 6 + (index - 1 * (size + 2))) ];
+					 yourself) ].
+	badge
+		width: width + more;
+		position: badge constraints position + (wide - width - more / 2 @ 0)
+]
+
+{ #category : 'building' }
+SkBoardElement >> addColumn: aCell [
+	"As IsoMapElement>>addColumn:, with the sides in the colours of my map's biome; then the ground of the cell, if it has one (see addGroundOf:)."
+
+	| corners up palette |
+	palette := self palette.
+	corners := projection cornersOfCell: aCell.
+	up := self lift: (map heightAt: aCell).
+	cellSequence add: aCell.
+	firstPieces at: aCell put: (self
+			 addPolygon: {
+					 ((corners at: 4) + up).
+					 ((corners at: 3) + up).
+					 (corners at: 3).
+					 (corners at: 4) }
+			 color: palette leftSide).
+	self
+		addPolygon: {
+				((corners at: 3) + up).
+				((corners at: 2) + up).
+				(corners at: 2).
+				(corners at: 3) }
+		color: palette rightSide.
+	topFaces at: aCell put: (self addPolygon: (self topOfCell: aCell) color: (self colorOfTerrain: (map at: aCell) at: aCell)).
+	self addGroundOf: aCell
+]
+
+{ #category : 'building' }
+SkBoardElement >> addGroundOf: aCell [
+	"Draw the ground of aCell, the fog on it, its beacon, and the outline of the notes on it. A flat ground lies on the top face and takes its place under the tints of the cell. The fog darkens the column of a cell the viewer of my map does not see; the tints lie above it, so a person sees where to go. The beacon ring and the outline lie on what lies there. An upright ground stands on the middle of the cell, above them, under whoever stands there."
+
+	| standing |
+	standing := OrderedCollection new.
+	map
+		groundAt: aCell
+		ifFound: [ :ground |
+				SkArt
+					groundOf: ground name
+					ifUpright: [ :art | standing add: (self uprightPieceOf: art at: aCell) ]
+					ifFlat: [ :art | topFaces at: aCell put: (self addPiece: (self flatPieceOf: art at: aCell)) ] ]
+		ifNone: [ ].
+	(map showsCell: (map battleCellOf: aCell)) ifFalse: [ topFaces at: aCell put: (self addPiece: (self newFogOf: aCell)) ].
+	map beaconAt: aCell ifFound: [ :team | self addPiece: (self newBeaconOf: aCell heldBy: team) ] ifNone: [ ].
+	(map notesAt: aCell) ifNotEmpty: [ self addPiece: (self newNoteOutlineOf: aCell) ].
+	standing do: [ :each | self addPiece: each ]
+]
+
+{ #category : 'effects' }
+SkBoardElement >> animate: aBlock over: someSteps then: finishBlock [
+	"Evaluate aBlock with the time, from 0 to 1, over someSteps of my step, then finishBlock."
+
+	self addAnimation: (BlNumberTransition new
+			 from: 0;
+			 to: 1;
+			 duration: stepDuration * someSteps;
+			 onStepDo: [ :t :element | aBlock value: t ];
+			 onFinishedDo: finishBlock;
+			 yourself)
+]
+
+{ #category : 'accessing' }
+SkBoardElement >> blastMarkers [
+
+	^ blastMarkers
+]
+
+{ #category : 'picking' }
+SkBoardElement >> cellAt: aPoint [
+	"The cell a person aims at with aPoint: the cell of the fighter drawn there, else the cell drawn there, as IsoMapElement answers it. IsoMapElement hovers what I answer, and I click it, so the hover and the blast it shows are where a click acts."
+
+	^ (self entityAt: aPoint) ifNil: [ super cellAt: aPoint ] ifNotNil: [ :entity | entity position ]
+]
+
+{ #category : 'private' }
+SkBoardElement >> clearBlast [
+
+	blastMarkers do: [ :each | each removeFromParent ].
+	blastMarkers := OrderedCollection new
+]
+
+{ #category : 'effects' }
+SkBoardElement >> clearGlow [
+
+	glowMarkers do: [ :each | each removeFromParent ].
+	glowMarkers := OrderedCollection new
+]
+
+{ #category : 'movement' }
+SkBoardElement >> clearReach [
+
+	super clearReach.
+	self clearBlast
+]
+
+{ #category : 'event handling' }
+SkBoardElement >> clickAt: aPoint [
+	"Tell my cell action which battle cell is aimed at with aPoint (see cellAt:). Clicking outside the board does nothing."
+
+	(self cellAt: aPoint) ifNotNil: [ :cell | cellAction value: (map battleCellOf: cell) ]
+]
+
+{ #category : 'colors' }
+SkBoardElement >> colorOfTerrain: aSymbol at: aCell [
+	"The colour of the top of a cell in my map's biome, slightly checkered so cells stay readable."
+
+	| base |
+	base := self palette colorOfKind: aSymbol.
+	^ (aCell x + aCell y) even
+		  ifTrue: [ base ]
+		  ifFalse: [ base adjustBrightness: 0.03 ]
+]
+
+{ #category : 'effects' }
+SkBoardElement >> fade: anEntity then: aBlock [
+	"Fade anEntity out over two steps, with its badge, then evaluate aBlock. Without animation, or when I do not draw it, evaluate it at once."
+
+	| pieces |
+	(self isAnimated and: [ self isDrawing: anEntity ]) ifFalse: [ ^ aBlock value ].
+	pieces := self movingPiecesOf: anEntity.
+	self animate: [ :t | pieces do: [ :each | each opacity: 1 - t ] ] over: 2 then: aBlock
+]
+
+{ #category : 'building' }
+SkBoardElement >> flatPieceOf: anArt at: aCell [
+	"anArt fitted to the top face of aCell: its canvas is the bounding box of the diamond, whose corners are top, right, bottom and left."
+
+	| top bottom left |
+	top := (self topOfCell: aCell) first.
+	bottom := (self topOfCell: aCell) third.
+	left := (self topOfCell: aCell) fourth.
+	^ (anArt asElementOfHeight: bottom y - top y)
+		  position: left x @ top y;
+		  yourself
+]
+
+{ #category : 'effects' }
+SkBoardElement >> floatAnchorOf: anEntity [
+	"Where a number floats up from, in my coordinates: the top middle of the badge of anEntity."
+
+	^ entityBadges
+		  at: anEntity
+		  ifPresent: [ :badge | badge constraints position + (badge constraints horizontal resizer size / 2 @ 0) ]
+		  ifAbsent: [ (self spriteBoundsOf: anEntity) topCenter ]
+]
+
+{ #category : 'effects' }
+SkBoardElement >> glow: someCells color: aColor then: aBlock [
+	"Make someCells, cells of my grid, glow in aColor for two steps, above their tints, then evaluate aBlock. Without animation, evaluate it at once."
+
+	self isAnimated ifFalse: [ ^ aBlock value ].
+	glowMarkers := someCells
+		               collect: [ :cell |
+				               | marker |
+				               marker := (self polygonElement: (self topOfCell: cell))
+					                         background: (aColor alpha: 0.6);
+					                         border: (BlBorder paint: aColor width: 2);
+					                         opacity: 0;
+					                         yourself.
+				               self addChild: marker at: (self indexAboveTintsOf: cell).
+				               marker ]
+		               as: OrderedCollection.
+	self animate: [ :t | glowMarkers do: [ :each | each opacity: 1 - (t * 2 - 1) abs ] ] over: 2 then: [
+			self clearGlow.
+			aBlock value ]
+]
+
+{ #category : 'accessing' }
+SkBoardElement >> glowMarkers [
+
+	^ glowMarkers
+]
+
+{ #category : 'selection' }
+SkBoardElement >> hoverCell: aCellOrNil [
+	"Also tint the blast of the chosen spell, when it may be cast at the hovered cell."
+
+	aCellOrNil = hoveredCell ifTrue: [ ^ self ].
+	super hoverCell: aCellOrNil.
+	self showBlast
+]
+
+{ #category : 'private' }
+SkBoardElement >> indexAboveTintsOf: aCell [
+	"The index of my child right above the top face of aCell and the tints already on it: the hover, and the reach."
+
+	| index |
+	index := (self children indexOf: (topFaces at: aCell)) + 1.
+	[
+		index <= self childrenCount and: [
+			(self children at: index) in: [ :child | child == hoverMarker or: [ reachMarkers includes: child ] ] ] ] whileTrue: [
+		index := index + 1 ].
+	^ index
+]
+
+{ #category : 'initialization' }
+SkBoardElement >> initialize [
+
+	super initialize.
+	cellAction := [ :cell |  ].
+	blastMarkers := OrderedCollection new.
+	noteTags := OrderedCollection new.
+	glowMarkers := OrderedCollection new
+]
+
+{ #category : 'effects' }
+SkBoardElement >> isAnimated [
+	"Whether my slides and effects take time: only shown in a space, with a step."
+
+	^ stepDuration isZero not and: [ self isAttachedToSceneGraph ]
+]
+
+{ #category : 'testing' }
+SkBoardElement >> isDrawing: anEntity [
+	"Whether I drew anEntity when I was last built: only then can it slide."
+
+	^ entityPieces includesKey: anEntity
+]
+
+{ #category : 'accessing' }
+SkBoardElement >> map: aBoardMap [
+	"Also take the background of the map's biome."
+
+	self background: (SkBiomePalette of: aBoardMap biome) background.
+	super map: aBoardMap
+]
+
+{ #category : 'private' }
+SkBoardElement >> newBeaconOf: aCell heldBy: aTeamOrNil [
+	"A ring on the top face of aCell, in the colour of the team that holds its beacon, grey when it is free. It is wide, so that it shows around a fighter standing there."
+
+	| corners middle extent color |
+	corners := self topOfCell: aCell.
+	middle := (corners at: 2) + (corners at: 4) / 2.
+	extent := (corners at: 2) x - (corners at: 4) x @ ((corners at: 3) y - (corners at: 1) y) * 0.7.
+	color := aTeamOrNil ifNil: [ self class freeBeaconColor ] ifNotNil: [ :team | map colorOfTeam: team ].
+	^ BlElement new
+		  geometry: BlEllipseGeometry new;
+		  extent: extent;
+		  position: middle - (extent / 2);
+		  background: (color alpha: 0.3);
+		  border: (BlBorder paint: color width: 3);
+		  yourself
+]
+
+{ #category : 'private' }
+SkBoardElement >> newBlastMarker: points [
+
+	^ (self polygonElement: points)
+		  background: (self class blastColor alpha: 0.45);
+		  border: (BlBorder paint: self class blastColor width: 1);
+		  yourself
+]
+
+{ #category : 'private' }
+SkBoardElement >> newFogOf: aCell [
+	"A dark veil over what shows of the column of aCell: its top face and its two sides."
+
+	| top ground |
+	top := self topOfCell: aCell.
+	ground := projection cornersOfCell: aCell.
+	^ (self polygonElement: {
+				   (top at: 1).
+				   (top at: 2).
+				   (ground at: 2).
+				   (ground at: 3).
+				   (ground at: 4).
+				   (top at: 4) })
+		  background: self class fogColor;
+		  yourself
+]
+
+{ #category : 'private' }
+SkBoardElement >> newNoteOutlineOf: aCell [
+	"An amber outline just inside the top face of aCell, so that the outlines of neighbour cells stay apart."
+
+	| corners middle |
+	corners := self topOfCell: aCell.
+	middle := (corners at: 2) + (corners at: 4) / 2.
+	^ (self polygonElement: (corners collect: [ :each | each + (middle - each * 0.12) ]))
+		  border: (BlBorder paint: self class noteColor width: 2);
+		  yourself
+]
+
+{ #category : 'private' }
+SkBoardElement >> newNoteTagOf: aCell [
+	"A small amber tag with the notes of aCell, hanging from the front corner of the cell, so that it hides neither the outline nor a fighter standing there."
+
+	| bottom text width |
+	bottom := (self topOfCell: aCell) third.
+	text := self noteTextOf: aCell.
+	width := text size * 6 + 10.
+	^ BlElement new
+		  geometry: (BlRoundedRectangleGeometry cornerRadius: 4);
+		  background: self class noteColor;
+		  extent: width @ 15;
+		  position: bottom - (width / 2 @ 4);
+		  addChild: ((BlTextElement new text: (text asRopedText
+						     foreground: (Color r: 0.12 g: 0.09 b: 0.02);
+						     fontSize: 10;
+						     yourself))
+				   position: 5 @ 1;
+				   yourself);
+		  yourself
+]
+
+{ #category : 'accessing' }
+SkBoardElement >> noteTags [
+
+	^ noteTags
+]
+
+{ #category : 'private' }
+SkBoardElement >> noteTextOf: aCell [
+	"The first note of aCell, and how many more there are: a tag stays narrow, so that it fits in the board."
+
+	| texts |
+	texts := map notesAt: aCell.
+	texts size = 1 ifTrue: [ ^ texts first ].
+	^ texts first , ' +' , (texts size - 1) printString
+]
+
+{ #category : 'building' }
+SkBoardElement >> palette [
+
+	^ SkBiomePalette of: map biome
+]
+
+{ #category : 'accessing' }
+SkBoardElement >> reachableCells [
+	"IsoTiles leaves out the selected unit's own cell, since a unit cannot move where it stands. A spell may be cast there, so I add it when the map says the battle accepts the chosen action there."
+
+	| cells |
+	cells := super reachableCells.
+	selectedEntity ifNil: [ ^ cells ].
+	^ (map accepts: selectedEntity at: selectedEntity position)
+		  ifTrue: [ cells copyWith: selectedEntity position ]
+		  ifFalse: [ cells ]
+]
+
+{ #category : 'building' }
+SkBoardElement >> rebuild [
+	"Also tag each noted cell with its notes, above the fighters and below the badges, in painter's order."
+
+	super rebuild.
+	(map notedCells asSortedCollection: [ :a :b | (cellSequence indexOf: a) <= (cellSequence indexOf: b) ]) do: [ :each |
+			| tag |
+			tag := self newNoteTagOf: each.
+			noteTags add: tag.
+			self addChild: tag at: self childrenCount - badgeCount + 1 ]
+]
+
+{ #category : 'building' }
+SkBoardElement >> resetPicking [
+
+	super resetPicking.
+	blastMarkers := OrderedCollection new.
+	noteTags := OrderedCollection new.
+	glowMarkers := OrderedCollection new
+]
+
+{ #category : 'private' }
+SkBoardElement >> showBlast [
+	"Tint the cells the chosen spell would hit if cast at the hovered cell, when it may be cast there, and the fighters standing on them, whose bodies hide their cells. A cell's tint sits above its top face and the tints already on it, so what stands in front still covers it; a fighter's sits above the map, as the selection outline does. A fighter the viewer of my map does not see gets none."
+
+	| cells |
+	self clearBlast.
+	(hoveredCell isNil or: [ selectedEntity isNil ]) ifTrue: [ ^ self ].
+	(self reachableCells includes: hoveredCell) ifFalse: [ ^ self ].
+	cells := map blastOf: selectedEntity at: hoveredCell.
+	blastMarkers := cells
+		                collect: [ :cell |
+				                | marker |
+				                marker := self newBlastMarker: (self topOfCell: cell).
+				                self addChild: marker at: (self indexAboveTintsOf: cell).
+				                marker ]
+		                as: OrderedCollection.
+	blastMarkers addAll: (map shownEntities select: [ :each | cells includes: each position ] thenCollect: [ :each |
+				 | marker |
+				 marker := self newBlastMarker: (self silhouetteOfEntity: each).
+				 self addMarker: marker.
+				 marker ])
+]
+
+{ #category : 'movement' }
+SkBoardElement >> showReachOf: anEntity [
+
+	super showReachOf: anEntity.
+	self showBlast
+]
+
+{ #category : 'building' }
+SkBoardElement >> spriteBoundsOf: anEntity [
+	"As IsoMapElement, but the middle of the figure's base stands on the middle of its cell, not the bottom of its picture: a figure's base is drawn above the bottom of its canvas (see SkArt class>>figureFoot)."
+
+	| scale |
+	scale := anEntity height / anEntity sprite height.
+	^ (super spriteBoundsOf: anEntity) translateBy: 0 @ (anEntity sprite height - SkArt figureFoot y * scale)
+]
+
+{ #category : 'accessing' }
+SkBoardElement >> stepDuration [
+	"How long a moving fighter stays on each cell. My effects last a few steps."
+
+	^ stepDuration
+]
+
+{ #category : 'building' }
+SkBoardElement >> uprightPieceOf: anArt at: aCell [
+	"anArt standing on the middle of aCell, as high as a fighter."
+
+	| corners middle scale |
+	corners := self topOfCell: aCell.
+	middle := (corners at: 2) + (corners at: 4) / 2.
+	scale := self class figureHeight / anArt height.
+	^ (anArt asElementOfHeight: self class figureHeight)
+		  position: middle - (SkArt decorationFoot * scale);
+		  yourself
+]
+
+{ #category : 'event handling' }
+SkBoardElement >> whenCellClickedDo: aBlock [
+	"Evaluate aBlock with the battle cell clicked, each time one is."
+
+	cellAction := aBlock
+]

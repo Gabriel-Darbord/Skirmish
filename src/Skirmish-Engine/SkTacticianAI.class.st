@@ -1,0 +1,267 @@
+"
+I try plans on copies of the battle and play the one that leaves it best for my team. A plan is a cast, from where I stand, after a walk or after a leap. When no plan helps, I take my place: on a beacon my team does not hold if I can reach one, else at the reach of my damaging spells from the nearest enemy, or near my allies if I heal.
+
+In fog, I remember in lastSeen where I last saw each enemy. When I see none, I go where I last saw one, or I scout.
+
+I use only what SkTurn offers every AI: after: tries actions on a copy of the battle, act: plays one.
+"
+Class {
+	#name : 'SkTacticianAI',
+	#superclass : 'SkAI',
+	#instVars : [
+		'lastSeen'
+	],
+	#category : 'Skirmish-Engine-AI',
+	#package : 'Skirmish-Engine',
+	#tag : 'AI'
+}
+
+{ #category : 'scoring' }
+SkTacticianAI class >> statusWorths [
+	"What a status of each kind is worth to the fighter that has it, in HP, as a block that takes the status and the fighter: a shield as much as it absorbs, poison and regen as what they will take or give (regen no more than the HP the fighter lacks), might and weakness as two hits a turn, haste and slow as a cell a point, and rooted as three cells a turn."
+
+	^ Dictionary newFrom: {
+			  (#shield -> [ :status :fighter | status amount ]).
+			  (#regen -> [ :status :fighter | status amount * status turns min: fighter maxHp - fighter hp ]).
+			  (#poison -> [ :status :fighter | (status amount * status turns min: fighter hp) negated ]).
+			  (#might -> [ :status :fighter | 2 * status amount * status turns ]).
+			  (#weak -> [ :status :fighter | -2 * status amount * status turns ]).
+			  (#haste -> [ :status :fighter | status amount * status turns ]).
+			  (#slow -> [ :status :fighter | status amount negated * status turns ]).
+			  (#rooted -> [ :status :fighter | -3 * status turns ]) }
+]
+
+{ #category : 'planning' }
+SkTacticianAI >> castsIn: aBattle in: aTurn [
+	"The casts that aBattle would take from me, other than leaps, at the cells where a cast changes something (see cellsWorthHitting:in:by:)."
+
+	| me |
+	me := aBattle fighterNamed: aTurn me name.
+	^ Array streamContents: [ :stream |
+			  me spells do: [ :spell |
+					  (spell isLeap not and: [ spell cost <= me ap ]) ifTrue: [
+							  (self cellsWorthHitting: spell in: aBattle by: me) do: [ :cell |
+									  | cast |
+									  cast := aTurn actionToCast: spell name at: cell.
+									  (aBattle isLegal: cast) ifTrue: [ stream nextPut: cast ] ] ] ] ]
+]
+
+{ #category : 'moving' }
+SkTacticianAI >> cellsAwayOf: aCell in: aTurn [
+	"How many cells aCell is from where I would like to stand. A fighter that heals stays within reach of its nearest ally. Any other fighter keeps the nearest enemy at the reach of its damaging spells; a fighter that hits only next to it counts the steps of the walk."
+
+	| terrain heal reach enemy |
+	terrain := aTurn battle terrain.
+	heal := (aTurn spells select: [ :each | each isHealing ]) inject: 0 into: [ :most :each | most max: each maxRange ].
+	(heal > 0 and: [ aTurn allies isNotEmpty ]) ifTrue: [
+		^ (terrain distanceFrom: aCell to: (aTurn nearest: aTurn allies) position) - heal max: 0 ].
+	reach := (aTurn spells select: [ :each | each isDamaging ]) inject: 1 into: [ :most :each | most max: each maxRange ].
+	enemy := (aTurn current: (aTurn nearest: aTurn enemies)) position.
+	reach = 1 ifTrue: [ ^ (self stepsFrom: aCell to: enemy on: terrain) - 1 ].
+	^ ((terrain distanceFrom: aCell to: enemy) - reach) abs
+]
+
+{ #category : 'planning' }
+SkTacticianAI >> cellsWorthHitting: aSpell in: aBattle by: aFighter [
+	"The cells where aFighter's cast of aSpell changes something: the cells of the living fighters, and their neighbours for a spell with an area."
+
+	| cells |
+	cells := OrderedCollection new.
+	aBattle livingFighters do: [ :each |
+			cells addIfNotPresent: each position.
+			aSpell area > 0 ifTrue: [ (aBattle terrain neighboursOf: each position) do: [ :cell | cells addIfNotPresent: cell ] ] ].
+	^ cells
+]
+
+{ #category : 'scoring' }
+SkTacticianAI >> damagePerTurnOf: aFighter [
+	"The damage of its best damaging spell, cast as often as its AP allow. A spell of no cost counts as one of 1 AP."
+
+	^ aFighter spells inject: 0 into: [ :most :each |
+			  each isDamaging
+				  ifTrue: [ most max: aFighter maxAp // (each cost max: 1) * each damage ]
+				  ifFalse: [ most ] ]
+]
+
+{ #category : 'initialization' }
+SkTacticianAI >> initialize [
+
+	super initialize.
+	lastSeen := OrderedDictionary new
+]
+
+{ #category : 'planning' }
+SkTacticianAI >> playBestPlanIn: aTurn [
+	"Play the plan that leaves the battle best for my team, if it leaves it better than it is now. Note on the board where it casts, and how much better it leaves the battle. Answer whether I played one."
+
+	| now scored best |
+	now := self worthOf: aTurn battle in: aTurn.
+	scored := (self scoredPlansIn: aTurn) select: [ :each | each value > now ].
+	scored ifEmpty: [ ^ false ].
+	best := scored detectMax: [ :each | each value ].
+	aTurn note: '+' , (best value - now) rounded printString at: best key last cell.
+	best key do: [ :each | aTurn act: each ].
+	^ true
+]
+
+{ #category : 'playing' }
+SkTacticianAI >> playTurn: aTurn [
+
+	self rememberEnemiesIn: aTurn.
+	[ self playBestPlanIn: aTurn ] whileTrue.
+	self takePlaceIn: aTurn
+]
+
+{ #category : 'moving' }
+SkTacticianAI >> rememberEnemiesIn: aTurn [
+	"Note where I see each enemy now. Forget the dead, and the places I see empty."
+
+	| seen |
+	seen := aTurn seenCells.
+	lastSeen keys do: [ :name |
+			((aTurn battle fighters anySatisfy: [ :each | each name = name and: [ each isAlive not ] ]) or: [
+				 seen includes: (lastSeen at: name) ]) ifTrue: [ lastSeen removeKey: name ] ].
+	aTurn enemies do: [ :each | lastSeen at: each name put: each position ]
+]
+
+{ #category : 'planning' }
+SkTacticianAI >> scoredPlansIn: aTurn [
+	"Each plan, as its actions -> the worth of the battle it leaves."
+
+	^ Array streamContents: [ :stream |
+			  self startsIn: aTurn do: [ :ways :start |
+					  (self castsIn: start in: aTurn) do: [ :cast |
+							  | future |
+							  future := start copy.
+							  future apply: cast.
+							  stream nextPut: ways , { cast } -> (self worthOf: future in: aTurn) ] ] ]
+]
+
+{ #category : 'moving' }
+SkTacticianAI >> searchIn: aTurn [
+	"I see no enemy: walk toward the nearest place where I last saw one, else scout."
+
+	lastSeen ifEmpty: [ ^ self scoutIn: aTurn ].
+	(lastSeen values detectMin: [ :each | aTurn distanceToCell: each ]) in: [ :place |
+			aTurn note: 'last seen' at: place.
+			aTurn moveTowardCell: place ]
+]
+
+{ #category : 'planning' }
+SkTacticianAI >> startsIn: aTurn do: aBlock [
+	"Give aBlock each place I may cast from: the actions that take me there, and the battle they leave. Where I stand comes first, then each walk, then each leap."
+
+	aBlock value: #(  ) value: aTurn battle.
+	aTurn destinations do: [ :cell |
+			| walk |
+			walk := aTurn actionToMoveTo: cell.
+			aBlock value: { walk } value: (aTurn after: { walk }) ].
+	aTurn spells select: [ :each | each isLeap ] thenDo: [ :spell |
+			(aTurn cellsToCast: spell name) do: [ :cell |
+					| leap |
+					leap := aTurn actionToCast: spell name at: cell.
+					aBlock value: { leap } value: (aTurn after: { leap }) ] ]
+]
+
+{ #category : 'moving' }
+SkTacticianAI >> stepsFrom: aCell to: anotherCell on: aTerrain [
+	"The steps of the shortest walk from aCell to anotherCell, fighters left aside."
+
+	| reached frontier steps |
+	reached := Set with: aCell.
+	frontier := { aCell }.
+	steps := 0.
+	[ frontier isEmpty ] whileFalse: [
+			(frontier includes: anotherCell) ifTrue: [ ^ steps ].
+			frontier := Array streamContents: [ :stream |
+					            frontier do: [ :cell |
+							            (aTerrain neighboursOf: cell) do: [ :each |
+									            ((aTerrain canStepFrom: cell to: each) and: [ (reached includes: each) not ]) ifTrue: [
+											            reached add: each.
+											            stream nextPut: each ] ] ] ].
+			steps := steps + 1 ].
+	^ aTerrain distanceFrom: aCell to: anotherCell
+]
+
+{ #category : 'moving' }
+SkTacticianAI >> takePlaceIn: aTurn [
+	"With MP left, stay on a beacon my team does not hold, or end my turn on one I can reach. Else move to the cell nearest to where I would like to stand (see cellsAwayOf:in:), staying put on a tie, and never onto a ground that would harm me. When I see no enemy, search. Note it on the board."
+
+	| cells best |
+	(aTurn isOver or: [ aTurn me mp = 0 ]) ifTrue: [ ^ self ].
+	(aTurn beaconsToTake includes: aTurn me position) ifTrue: [ ^ self ].
+	aTurn destinations
+		detect: [ :each | aTurn beaconsToTake includes: each ]
+		ifFound: [ :beacon |
+				aTurn note: 'take' at: beacon.
+				^ aTurn moveTo: beacon ]
+		ifNone: [ ].
+	self rememberEnemiesIn: aTurn.
+	aTurn enemies ifEmpty: [ ^ self searchIn: aTurn ].
+	cells := { aTurn me position } , (aTurn destinations reject: [ :each | aTurn battle isHarmful: each for: aTurn me team ]) asArray.
+	best := cells detectMin: [ :each | self cellsAwayOf: each in: aTurn ].
+	best = aTurn me position ifTrue: [ ^ self ].
+	aTurn note: 'stand' at: best.
+	aTurn moveTo: best
+]
+
+{ #category : 'scoring' }
+SkTacticianAI >> worthOf: aBattle in: aTurn [
+	"How good aBattle is for my team: the worth of its living fighters minus that of the enemies, and of the beacons, and 1000 more for a win or less for a loss."
+
+	| me worth |
+	me := aBattle fighterNamed: aTurn me name.
+	worth := aBattle livingFighters inject: 0 into: [ :sum :each |
+			         (each isEnemyOf: me)
+				         ifTrue: [ sum - (self worthOfEnemy: each) ]
+				         ifFalse: [ sum + (self worthOfAlly: each) ] ].
+	worth := worth + (self worthOfBeaconsIn: aBattle for: me).
+	aBattle winner = me team ifTrue: [ ^ worth + 1000 ].
+	(aBattle isOver and: [ aBattle isDraw not ]) ifTrue: [ ^ worth - 1000 ].
+	^ worth
+]
+
+{ #category : 'scoring' }
+SkTacticianAI >> worthOfAlly: aFighter [
+	"What a fighter of my team, me included, is worth to me (see worthOfFighter:)."
+
+	^ self worthOfFighter: aFighter
+]
+
+{ #category : 'scoring' }
+SkTacticianAI >> worthOfBeaconsIn: aBattle for: aFighter [
+	"Each beacon is worth 6 to the team that holds it, and to aFighter's team when aFighter stands on it, since it takes it as its turn ends."
+
+	^ aBattle beacons inject: 0 into: [ :sum :cell |
+			  | holder |
+			  holder := aFighter position = cell
+				            ifTrue: [ aFighter team ]
+				            ifFalse: [ aBattle holderOfBeaconAt: cell ].
+			  holder ifNil: [ sum ] ifNotNil: [
+					  holder = aFighter team
+						  ifTrue: [ sum + 6 ]
+						  ifFalse: [ sum - 6 ] ] ]
+]
+
+{ #category : 'scoring' }
+SkTacticianAI >> worthOfEnemy: aFighter [
+	"What an enemy is worth to its team, so what its loss is worth to me (see worthOfFighter:)."
+
+	^ self worthOfFighter: aFighter
+]
+
+{ #category : 'scoring' }
+SkTacticianAI >> worthOfFighter: aFighter [
+	"Its HP, and more for being alive: 10 and the damage it can deal in a turn, which falls faster as it nears death. So a hit on a wounded enemy is worth more than the same hit on a fresh one, and so is a heal on a wounded ally. Its statuses add to it or take from it."
+
+	| alive |
+	alive := 10 + (self damagePerTurnOf: aFighter).
+	^ aFighter hp + (alive * (aFighter hp / aFighter maxHp) sqrt) + (self worthOfStatusesOf: aFighter)
+]
+
+{ #category : 'scoring' }
+SkTacticianAI >> worthOfStatusesOf: aFighter [
+	"What its statuses are worth, in HP (see statusWorths)."
+
+	^ aFighter statuses inject: 0 into: [ :sum :each | sum + ((self class statusWorths at: each kind) value: each value: aFighter) ]
+]
