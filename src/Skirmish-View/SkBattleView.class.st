@@ -3,6 +3,8 @@ I show a battle: its board on the left, in a viewport that zooms it to fit, and 
 
 I change the battle only through `SkBattle>>apply:` and `SkBattle>>play`, and I show what changed by playing back the events they answer, in order. Each event says how it is logged with a `logOn:` extension method, and how it is shown with `playOn:`: a step, a push, a pull or a leap slides the fighter. The log shows, dimmer, what each AI said of its choice. A slide pauses the playback; its end resumes it. Once all is played back, the AIs act if their turn has come, each turn on a frame of its own. If playing back fails, I show the battle as it is, and the turn starts afresh with Move chosen.
 
+In a battle with aims, the panel says what the side shown must do (orderLines).
+
 When the battle waits for a person, and all is played back, the board outlines the current fighter. The panel's buttons choose Move or a spell, and the board tints the cells where the battle accepts that action. A click on a cell does the chosen action there. The battle judges every action, and I show the reason of a rejected one until the next action.
 
 ```
@@ -350,6 +352,16 @@ SkBattleView >> openAndStart [
 	space show.
 	space enqueueTask: (BlTaskAction new action: [ self start ]).
 	^ space
+]
+
+{ #category : 'panel' }
+SkBattleView >> orderLines [
+	"What the side shown must do, in a battle with aims. When I show all, that side is the first team: red, which the player of a scenario plays."
+
+	| side |
+	battle aims ifEmpty: [ ^ #(  ) ].
+	side := viewer ifNil: [ battle teams first ].
+	^ { ('Orders: ' , (', ' join: (battle aims collect: [ :each | each orderFor: side ]))) }
 ]
 
 { #category : 'accessing' }
@@ -720,18 +732,18 @@ SkBattleView >> startTurnOf: aFighter round: aNumber ap: anAp mp: anMp [
 
 { #category : 'panel' }
 SkBattleView >> turnLinesOf: aName round: aNumber ap: anAp mp: anMp [
-	"The lines of the status that tell whose turn it is, and the points on a map with beacons. The AP and MP of a fighter the side shown does not see stay out: they would tell its statuses."
+	"The lines of the status that tell whose turn it is, the points on a map with beacons, and the orders in a battle with aims. The AP and MP of a fighter the side shown does not see stay out: they would tell its statuses."
 
 	| round |
 	round := 'Round {1}: {2}''s turn' format: {
 			         aNumber.
 			         aName }.
-	(board map showsFighterNamed: aName) ifFalse: [ ^ { round } , self pointsLines ].
+	(board map showsFighterNamed: aName) ifFalse: [ ^ { round } , self pointsLines , self orderLines ].
 	^ {
 		  round.
 		  ('{1} AP, {2} MP' format: {
 				   anAp.
-				   anMp }) } , self pointsLines
+				   anMp }) } , self pointsLines , self orderLines
 ]
 
 { #category : 'accessing' }

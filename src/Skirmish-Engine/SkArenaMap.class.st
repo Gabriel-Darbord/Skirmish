@@ -1,5 +1,5 @@
 "
-I am a map of the arena: a biome, rows of terrain and of grounds (see SkTerrain class>>rows:grounds:), and three start cells for each side, red on the left, blue on the right. The biome is only a name, for the view to choose colours. Maps are class-side methods with the pragma <skirmishMap>, which SkArenaMap all finds; a player can add one the same way. A map whose method fails, or that no battle could start on, is still listed, with what is wrong, but nobody can fight on it.
+I am a map of the arena: a biome, rows of terrain and of grounds (see SkTerrain class>>rows:grounds:), and three start cells for each side, red on the left, blue on the right. A map may have any size, and its sides need not mirror each other: a match between two teams is played on both sides. The biome is only a name, for the view to choose colours. Maps are class-side methods with the pragma <skirmishMap>, which SkArenaMap all finds; a player can add one the same way. A map whose method fails, or that no battle could start on, is still listed, with what is wrong, but nobody can fight on it.
 "
 Class {
 	#name : 'SkArenaMap',
@@ -152,6 +152,32 @@ SkArenaMap class >> glade [
 ]
 
 { #category : 'maps' }
+SkArenaMap class >> gorge [
+	"A large map: two ways lead along the cliffs, one through the water in the middle, past a beacon."
+
+	<skirmishMap>
+	^ self
+		  named: 'Gorge'
+		  biome: #ruins
+		  rows:
+			  #( '0000011100000' '0000122210000' '0000001000000' '000~~000~~000' '0000000000000' '000~~000~~000' '0000001000000'
+			     '0000122210000' '0000011100000' )
+		  grounds:
+			  #( '...b.....b...' '......k......' '.............' '.............' '...b.....b...' '.............' '.............'
+			     '......k......' '...b.....b...' )
+		  redStarts: {
+				  (1 @ 3).
+				  (1 @ 5).
+				  (1 @ 7) }
+		  blueStarts: {
+				  (13 @ 3).
+				  (13 @ 5).
+				  (13 @ 7) }
+		  beacons: { (7 @ 5) }
+		  sight: 5
+]
+
+{ #category : 'maps' }
 SkArenaMap class >> mire [
 	"A marsh: pools of water among the reeds, and a bog across the middle lane."
 
@@ -180,16 +206,15 @@ SkArenaMap class >> named: aName biome: aBiome rows: someRows grounds: someGroun
 SkArenaMap class >> named: aName biome: aBiome rows: someRows grounds: someGroundRows beacons: someCells sight: aNumberOrNil [
 	"A map with the start cells of most maps (see starts), beacons, and the sight of its fog, or nil for the usual one (see usualSight), that a battle can start on, or an error that says why not."
 
-	^ self new
-		  setName: aName
+	^ self
+		  named: aName
 		  biome: aBiome
 		  rows: someRows
 		  grounds: someGroundRows
 		  redStarts: self starts first
-		  blueStarts: self starts last;
-		  setBeacons: someCells sight: aNumberOrNil;
-		  check;
-		  yourself
+		  blueStarts: self starts last
+		  beacons: someCells
+		  sight: aNumberOrNil
 ]
 
 { #category : 'instance creation' }
@@ -203,6 +228,22 @@ SkArenaMap class >> named: aName biome: aBiome rows: someRows grounds: someGroun
 		  grounds: someGroundRows
 		  redStarts: redCells
 		  blueStarts: blueCells;
+		  check;
+		  yourself
+]
+
+{ #category : 'instance creation' }
+SkArenaMap class >> named: aName biome: aBiome rows: someRows grounds: someGroundRows redStarts: redCells blueStarts: blueCells beacons: someCells sight: aNumberOrNil [
+	"As named:biome:rows:grounds:beacons:sight:, for a map of any size or shape, with start cells of its own."
+
+	^ self new
+		  setName: aName
+		  biome: aBiome
+		  rows: someRows
+		  grounds: someGroundRows
+		  redStarts: redCells
+		  blueStarts: blueCells;
+		  setBeacons: someCells sight: aNumberOrNil;
 		  check;
 		  yourself
 ]
@@ -252,6 +293,32 @@ SkArenaMap class >> temple [
 		  biome: #ruins
 		  rows: #( '000000000' '001111100' '001222100' '001222100' '001222100' '001111100' '000000000' )
 		  grounds: #( '....p....' '..p...p..' '.........' '.p..h..p.' '.........' '..p...p..' '....p....' )
+]
+
+{ #category : 'maps' }
+SkArenaMap class >> terrace [
+	"An uneven map: blue starts on the height, behind its parapet; red starts below, nearer to the beacon."
+
+	<skirmishMap>
+	^ self
+		  named: 'Terrace'
+		  biome: #meadow
+		  rows:
+		  #( '00000001111' '00000012222' '00000002222' '00000002222' '00000012222' '00000002222' '00000002222' '00000012222'
+		     '00000001111' )
+		  grounds:
+		  #( '...b.......' '...........' '.......p...' '...k.......' '...........' '...k.......' '.......p...' '...........'
+		     '...b.......' )
+		  redStarts: {
+				  (1 @ 3).
+				  (1 @ 5).
+				  (1 @ 7) }
+		  blueStarts: {
+				  (11 @ 3).
+				  (11 @ 5).
+				  (11 @ 7) }
+		  beacons: { (5 @ 5) }
+		  sight: 5
 ]
 
 { #category : 'accessing' }

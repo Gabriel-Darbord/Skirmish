@@ -34,6 +34,19 @@ SkBattlePanelTest >> testButtonDoesItsActionWhenClicked [
 ]
 
 { #category : 'tests' }
+SkBattlePanelTest >> testButtonsTooWideForALineWrap [
+	"Every button stays within the panel, or a person could not end their turn."
+
+	| panel |
+	panel := SkBattlePanel new.
+	#( 'Move' 'Shadowstep' 'Shadowstep' 'Shadowstep' 'End turn' ) do: [ :each | panel addButton: each selected: false do: [ ] ].
+	space root addChild: panel.
+	space settle.
+	panel buttons do: [ :each | self assert: each bounds right <= SkBattlePanel textWidth ].
+	self assert: panel buttons last position y > panel buttons first position y
+]
+
+{ #category : 'tests' }
 SkBattlePanelTest >> testEveryLineIsAsHighAsItsFont [
 	"Lines are measured by their font, not their glyphs: a line of small letters is as high as any, and its text sits on the same baseline."
 

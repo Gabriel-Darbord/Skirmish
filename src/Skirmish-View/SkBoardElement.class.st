@@ -5,6 +5,8 @@ SkBattleView outlines a fighter with `showSelection:`, which also tints the cell
 
 When the chosen spell has an area, hovering a tinted cell also tints in orange every cell its blast would hit. The map says which cells; `blastMarkers` holds their tints.
 
+Cells that a team must reach hold a diamond in its colour. Badges that would cover each other are lifted (`spreadBadges`).
+
 What an AI noted on a cell I outline in amber on the cell, and show in an amber tag hanging from its front corner, above the fighters and below the badges. `noteTags` holds the tags.
 "
 Class {
@@ -143,7 +145,7 @@ SkBoardElement >> addColumn: aCell [
 
 { #category : 'building' }
 SkBoardElement >> addGroundOf: aCell [
-	"Draw the ground of aCell, the fog on it, its beacon, and the outline of the notes on it. A flat ground lies on the top face and takes its place under the tints of the cell. The fog darkens the column of a cell the viewer of my map does not see; the tints lie above it, so a person sees where to go. The beacon ring and the outline lie on what lies there. An upright ground stands on the middle of the cell, above them, under whoever stands there."
+	"Draw the ground of aCell, the fog on it, its beacon, whose goal it is, and the outline of the notes on it. A flat ground lies on the top face and takes its place under the tints of the cell. The fog darkens the column of a cell the viewer of my map does not see; the tints lie above it, so a person sees where to go. The beacon ring, the goal and the outline lie on what lies there. An upright ground stands on the middle of the cell, above them, under whoever stands there."
 
 	| standing |
 	standing := OrderedCollection new.
@@ -157,6 +159,7 @@ SkBoardElement >> addGroundOf: aCell [
 		ifNone: [ ].
 	(map showsCell: (map battleCellOf: aCell)) ifFalse: [ topFaces at: aCell put: (self addPiece: (self newFogOf: aCell)) ].
 	map beaconAt: aCell ifFound: [ :team | self addPiece: (self newBeaconOf: aCell heldBy: team) ] ifNone: [ ].
+	map goalAt: aCell ifFound: [ :team | self addPiece: (self newGoalOf: aCell for: team) ] ifNone: [ ].
 	(map notesAt: aCell) ifNotEmpty: [ self addPiece: (self newNoteOutlineOf: aCell) ].
 	standing do: [ :each | self addPiece: each ]
 ]
@@ -178,6 +181,13 @@ SkBoardElement >> animate: aBlock over: someSteps then: finishBlock [
 SkBoardElement >> blastMarkers [
 
 	^ blastMarkers
+]
+
+{ #category : 'building' }
+SkBoardElement >> boundsOfBadge: aBadge [
+	"Where aBadge is, in my coordinates. A badge just added is not laid out yet: its constraints tell."
+
+	^ aBadge constraints position extent: aBadge constraints horizontal resizer size @ aBadge constraints vertical resizer size
 ]
 
 { #category : 'picking' }
@@ -397,6 +407,20 @@ SkBoardElement >> newFogOf: aCell [
 ]
 
 { #category : 'private' }
+SkBoardElement >> newGoalOf: aCell for: aTeam [
+	"A diamond inside the top face of aCell, in the colour of the team that must reach it: a beacon is a ring."
+
+	| corners middle color |
+	corners := self topOfCell: aCell.
+	middle := (corners at: 2) + (corners at: 4) / 2.
+	color := map colorOfTeam: aTeam.
+	^ (self polygonElement: (corners collect: [ :each | each + (middle - each * 0.22) ]))
+		  background: (color alpha: 0.35);
+		  border: (BlBorder paint: color width: 3);
+		  yourself
+]
+
+{ #category : 'private' }
 SkBoardElement >> newNoteOutlineOf: aCell [
 	"An amber outline just inside the top face of aCell, so that the outlines of neighbour cells stay apart."
 
@@ -481,9 +505,10 @@ SkBoardElement >> reachableCells [
 
 { #category : 'building' }
 SkBoardElement >> rebuild [
-	"Also tag each noted cell with its notes, above the fighters and below the badges, in painter's order."
+	"Also keep the badges apart, and tag each noted cell with its notes, above the fighters and below the badges, in painter's order."
 
 	super rebuild.
+	self spreadBadges.
 	(map notedCells asSortedCollection: [ :a :b | (cellSequence indexOf: a) <= (cellSequence indexOf: b) ]) do: [ :each |
 			| tag |
 			tag := self newNoteTagOf: each.
@@ -528,6 +553,23 @@ SkBoardElement >> showReachOf: anEntity [
 
 	super showReachOf: anEntity.
 	self showBlast
+]
+
+{ #category : 'building' }
+SkBoardElement >> spreadBadges [
+	"Lift each badge that covers another one, so that all can be read when fighters stand close. The lowest on the screen stays above its fighter, and the ones behind it go up."
+
+	| placed |
+	placed := OrderedCollection new.
+	(entityBadges values asSortedCollection: [ :a :b | a constraints position y >= b constraints position y ]) do: [ :each |
+			[
+				placed
+					detect: [ :other | (self boundsOfBadge: other) intersects: (self boundsOfBadge: each) ]
+					ifFound: [ :other |
+							each position: each constraints position x @ ((self boundsOfBadge: other) top - (self boundsOfBadge: each) height - 1).
+							true ]
+					ifNone: [ false ] ] whileTrue.
+			placed add: each ]
 ]
 
 { #category : 'building' }

@@ -7,7 +7,8 @@ Class {
 	#instVars : [
 		'winner',
 		'round',
-		'isOnPoints'
+		'isOnPoints',
+		'reason'
 	],
 	#category : 'Skirmish-Engine-Events',
 	#package : 'Skirmish-Engine',
@@ -35,6 +36,15 @@ SkBattleEnded class >> winner: aTeam round: aNumber [
 	^ self new setWinner: aTeam round: aNumber
 ]
 
+{ #category : 'instance creation' }
+SkBattleEnded class >> winner: aTeam round: aNumber because: aString [
+	"The end that an aim of aTeam decided: aString says what happened (see SkAim>>outcome)."
+
+	^ (self new setWinner: aTeam round: aNumber)
+		  setReason: aString;
+		  yourself
+]
+
 { #category : 'initialization' }
 SkBattleEnded >> beOnPoints [
 
@@ -43,7 +53,7 @@ SkBattleEnded >> beOnPoints [
 
 { #category : 'printing' }
 SkBattleEnded >> describeOn: aStream [
-	"A draw comes when a blast leaves nobody alive, or when both teams reach the goal with the same points."
+	"A draw comes when a blast leaves nobody alive, when both teams reach the goal with the same points, or when each meets an aim at once."
 
 	self isDraw ifTrue: [
 			aStream nextPutAll: 'Draw'.
@@ -59,7 +69,11 @@ SkBattleEnded >> describeOn: aStream [
 	isOnPoints ifTrue: [ aStream nextPutAll: ' on points' ].
 	aStream
 		nextPutAll: ' in round ';
-		print: round
+		print: round.
+	reason ifNotEmpty: [
+			aStream
+				nextPutAll: ': ';
+				nextPutAll: reason ]
 ]
 
 { #category : 'testing' }
@@ -82,9 +96,22 @@ SkBattleEnded >> isOnPoints [
 ]
 
 { #category : 'accessing' }
+SkBattleEnded >> reason [
+	"What the winner did, when an aim decided the end (see SkAim>>outcome); empty else."
+
+	^ reason
+]
+
+{ #category : 'accessing' }
 SkBattleEnded >> round [
 
 	^ round
+]
+
+{ #category : 'initialization' }
+SkBattleEnded >> setReason: aString [
+
+	reason := aString
 ]
 
 { #category : 'initialization' }
@@ -92,7 +119,8 @@ SkBattleEnded >> setWinner: aTeam round: aNumber [
 
 	winner := aTeam.
 	round := aNumber.
-	isOnPoints := false
+	isOnPoints := false.
+	reason := ''
 ]
 
 { #category : 'accessing' }

@@ -151,3 +151,53 @@ SkBoardElementTest >> testSelectionTintsTheLegalMoves [
 	element showSelection: ann.
 	self assert: element reachableCells asSet equals: ((element map pathsFor: ann) keys asSet copyWithout: ann position)
 ]
+
+{ #category : 'tests' }
+SkBoardElementTest >> testTheBadgesOfFightersSideBySideDoNotCover [
+
+	| fighters board badges |
+	fighters := {
+		            (1 @ 1).
+		            (2 @ 1).
+		            (1 @ 2).
+		            (2 @ 2).
+		            (3 @ 1) } withIndexCollect: [ :cell :index |
+			            (SkFighter named: 'Fighter' , index asString team: (index = 5
+						              ifTrue: [ #blue ]
+						              ifFalse: [ #red ]))
+				            position: cell;
+				            addSpell: self strike;
+				            yourself ].
+	board := SkBoardElement new
+		         map: (SkBoardMap battle: (SkBattle terrain: (SkTerrain rows: #( '0000' '0000' '0000' )) fighters: fighters));
+		         yourself.
+	badges := (1 to: 5) collect: [ :index | board boundsOfBadge: (self badgeOf: 'Fighter' , index asString on: board) ].
+	badges combinations: 2 atATimeDo: [ :pair | self deny: (pair first intersects: pair second) ]
+]
+
+{ #category : 'tests' }
+SkBoardElementTest >> testTheCellsToReachAreDiamondsInTheColourOfTheirTeam [
+
+	| fight board goals |
+	fight := SkBattle
+		         terrain: (SkTerrain rows: #( '0000' '0000' ))
+		         fighters: {
+				         ((SkFighter named: 'Ann' team: #red)
+					          position: 1 @ 1;
+					          yourself).
+				         ((SkFighter named: 'Bob' team: #blue)
+					          position: 1 @ 2;
+					          yourself) }
+		         aims: { (SkReachAim
+				          team: #red
+				          fighter: 'Ann'
+				          cells: {
+						          (4 @ 1).
+						          (4 @ 2) }
+				          place: 'the gate') }.
+	board := SkBoardElement new
+		         map: (SkBoardMap battle: fight);
+		         yourself.
+	goals := board children select: [ :each | each border width = 3 and: [ each border paint color = (board map colorOfTeam: #red) ] ].
+	self assert: goals size equals: 2
+]

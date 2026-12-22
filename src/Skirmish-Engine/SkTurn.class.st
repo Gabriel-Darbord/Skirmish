@@ -71,6 +71,13 @@ SkTurn >> after: someActions [
 ]
 
 { #category : 'reading' }
+SkTurn >> aims [
+	"The ways to win besides being the last team standing: none in the arena (see SkAim). My battle has all it takes to ask them: anAim progressIn: self battle."
+
+	^ battle aims
+]
+
+{ #category : 'reading' }
 SkTurn >> allies [
 	"The living fighters of my team but me, in turn order."
 

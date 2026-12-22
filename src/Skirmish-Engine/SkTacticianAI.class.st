@@ -1,5 +1,5 @@
 "
-I try plans on copies of the battle and play the one that leaves it best for my team. A plan is a cast, from where I stand, after a walk or after a leap. When no plan helps, I take my place: on a beacon my team does not hold if I can reach one, else at the reach of my damaging spells from the nearest enemy, or near my allies if I heal.
+I try plans on copies of the battle and play the one that leaves it best for my team. A plan is a cast, from where I stand, after a walk or after a leap. In a battle with aims, being nearer to one of my team's is worth HP too. When no plan helps, I take my place: where an aim sends me, on a beacon my team does not hold if I can reach one, else at the reach of my damaging spells from the nearest enemy, or near my allies if I heal.
 
 In fog, I remember in lastSeen where I last saw each enemy. When I see none, I go where I last saw one, or I scout.
 
@@ -33,10 +33,10 @@ SkTacticianAI class >> statusWorths [
 
 { #category : 'scoring' }
 SkTacticianAI >> balanceOf: aBattle for: aTeam [
-	"How far ahead aTeam is in aBattle, between two turns: the worth of its living fighters minus that of the others, and of the beacons the teams hold."
+	"How far ahead aTeam is in aBattle, between two turns: the worth of its living fighters minus that of the others, of the beacons the teams hold, and of what is done of the aims."
 
 	^ aBattle beacons
-		  inject: (self worthOfFightersIn: aBattle for: aTeam)
+		  inject: (self worthOfFightersIn: aBattle for: aTeam) + (self worthOfAimsIn: aBattle for: aTeam)
 		  into: [ :sum :cell | sum + (self worthOfBeaconHeldBy: (aBattle holderOfBeaconAt: cell) for: aTeam) ]
 ]
 
@@ -90,6 +90,15 @@ SkTacticianAI >> damagePerTurnOf: aFighter [
 			  each isDamaging
 				  ifTrue: [ most max: aFighter maxAp // (each cost max: 1) * each damage ]
 				  ifFalse: [ most ] ]
+]
+
+{ #category : 'moving' }
+SkTacticianAI >> goalsIn: aTurn [
+	"The cells an aim of my team asks me to reach."
+
+	| me |
+	me := aTurn me.
+	^ (aTurn aims select: [ :each | each asks: me ]) flatCollect: [ :each | each cells ]
 ]
 
 { #category : 'initialization' }
@@ -156,6 +165,17 @@ SkTacticianAI >> searchIn: aTurn [
 			aTurn moveTowardCell: place ]
 ]
 
+{ #category : 'moving' }
+SkTacticianAI >> stand: aString among: someCells in: aTurn by: aBlock [
+	"Move to the one of someCells for which aBlock answers the least, unless it is no better than where I am, and note aString there."
+
+	| best |
+	best := { aTurn me position } , someCells detectMin: aBlock.
+	best = aTurn me position ifTrue: [ ^ self ].
+	aTurn note: aString at: best.
+	aTurn moveTo: best
+]
+
 { #category : 'planning' }
 SkTacticianAI >> startsIn: aTurn do: aBlock [
 	"Give aBlock each place I may cast from: the actions that take me there, and the battle they leave. Where I stand comes first, then each walk, then each leap."
@@ -193,13 +213,26 @@ SkTacticianAI >> stepsFrom: aCell to: anotherCell on: aTerrain [
 ]
 
 { #category : 'moving' }
-SkTacticianAI >> takePlaceIn: aTurn [
-	"With MP left, stay on a beacon my team does not hold, or end my turn on one I can reach. Else move to the cell nearest to where I would like to stand (see cellsAwayOf:in:), staying put on a tie. Never go onto a ground that would harm me, be it a beacon's. When I see no enemy, search. Note it on the board."
+SkTacticianAI >> stepsFrom: aCell toNearestOf: someCells on: aTerrain [
 
-	| safe best |
+	^ (someCells collect: [ :each | self stepsFrom: aCell to: each on: aTerrain ]) min
+]
+
+{ #category : 'moving' }
+SkTacticianAI >> takePlaceIn: aTurn [
+	"With MP left, go toward the cells an aim asks me to reach. Else stay on a beacon my team does not hold, or end my turn on one I can reach. Else move to the cell nearest to where I would like to stand (see cellsAwayOf:in:), staying put on a tie. Never go onto a ground that would harm me, be it a beacon's. When I see no enemy, search. Note it on the board."
+
+	| safe goals |
 	(aTurn isOver or: [ aTurn me mp = 0 ]) ifTrue: [ ^ self ].
-	(aTurn beaconsToTake includes: aTurn me position) ifTrue: [ ^ self ].
 	safe := (aTurn destinations reject: [ :each | aTurn battle isHarmful: each for: aTurn me team ]) asArray.
+	goals := self goalsIn: aTurn.
+	goals ifNotEmpty: [
+			^ self
+				  stand: 'goal'
+				  among: safe
+				  in: aTurn
+				  by: [ :cell | self stepsFrom: cell toNearestOf: goals on: aTurn battle terrain ] ].
+	(aTurn beaconsToTake includes: aTurn me position) ifTrue: [ ^ self ].
 	safe
 		detect: [ :each | aTurn beaconsToTake includes: each ]
 		ifFound: [ :beacon |
@@ -208,22 +241,36 @@ SkTacticianAI >> takePlaceIn: aTurn [
 		ifNone: [ ].
 	self rememberEnemiesIn: aTurn.
 	aTurn enemies ifEmpty: [ ^ self searchIn: aTurn ].
-	best := { aTurn me position } , safe detectMin: [ :each | self cellsAwayOf: each in: aTurn ].
-	best = aTurn me position ifTrue: [ ^ self ].
-	aTurn note: 'stand' at: best.
-	aTurn moveTo: best
+	self
+		stand: 'stand'
+		among: safe
+		in: aTurn
+		by: [ :cell | self cellsAwayOf: cell in: aTurn ]
 ]
 
 { #category : 'scoring' }
 SkTacticianAI >> worthOf: aBattle in: aTurn [
-	"How good aBattle is for my team: the worth of its living fighters minus that of the enemies, and of the beacons, and 1000 more for a win or less for a loss."
+	"How good aBattle is for my team: the worth of its living fighters minus that of the enemies, of the beacons and of the aims, and 1000 more for a win or less for a loss."
 
 	| me worth |
 	me := aBattle fighterNamed: aTurn me name.
-	worth := (self worthOfFightersIn: aBattle for: me team) + (self worthOfBeaconsIn: aBattle for: me).
+	worth := (self worthOfFightersIn: aBattle for: me team) + (self worthOfBeaconsIn: aBattle for: me)
+	         + (self worthOfAimsIn: aBattle for: me team).
 	aBattle winner = me team ifTrue: [ ^ worth + 1000 ].
 	(aBattle isOver and: [ aBattle isDraw not ]) ifTrue: [ ^ worth - 1000 ].
 	^ worth
+]
+
+{ #category : 'scoring' }
+SkTacticianAI >> worthOfAimsIn: aBattle for: aTeam [
+	"What is done of the aims is worth to aTeam: 30 for a whole one of its own, less for one of the other team's."
+
+	^ aBattle aims inject: 0 into: [ :sum :each |
+			  | worth |
+			  worth := 30 * (each progressIn: aBattle).
+			  each team = aTeam
+				  ifTrue: [ sum + worth ]
+				  ifFalse: [ sum - worth ] ]
 ]
 
 { #category : 'scoring' }

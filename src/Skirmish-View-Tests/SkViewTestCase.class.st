@@ -11,7 +11,8 @@ Class {
 	#name : 'SkViewTestCase',
 	#superclass : 'BlSpaceTestCase',
 	#instVars : [
-		'battle'
+		'battle',
+		'progress'
 	],
 	#category : 'Skirmish-View-Tests',
 	#package : 'Skirmish-View-Tests'
@@ -241,8 +242,11 @@ SkViewTestCase >> ringsOn: aBoard [
 
 { #category : 'running' }
 SkViewTestCase >> setUp [
+	"The player's progress is put aside: a test starts from none, and leaves the player's as it was."
 
 	super setUp.
+	progress := SkProgress default.
+	SkProgress default: SkProgress new.
 	battle := self duel
 ]
 
@@ -255,6 +259,13 @@ SkViewTestCase >> strike [
 		  range: 1
 		  to: 1
 		  damage: 5
+]
+
+{ #category : 'running' }
+SkViewTestCase >> tearDown [
+
+	SkProgress default: progress.
+	super tearDown
 ]
 
 { #category : 'helpers' }

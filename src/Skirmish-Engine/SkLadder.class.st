@@ -4,7 +4,7 @@ I am the ladder of Skirmish: the house teams on every map anyone can fight on.
 	SkLadder default ratings.
 	SkLadder default rate: SkTeam trio.
 
-The default ladder is computed once per image; SkLadder reset forgets it, as after a change to an AI that a house team uses.
+The default ladder is computed once per image; SkLadder reset forgets it, as after a change to an AI that a house team uses, or a new map.
 "
 Class {
 	#name : 'SkLadder',

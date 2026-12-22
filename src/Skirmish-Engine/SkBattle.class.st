@@ -5,7 +5,7 @@ apply: is the only way to change me. It checks the action, applies it and answer
 
 Outside apply:, I am read-only, and so are my fighters, their spells and positions, my terrain and my events: code that tries to change them gets a ModificationForbidden.
 
-The turn order sorts the fighters by initiative, highest first, and stays the same for the whole fight. When its turn starts, a fighter gets all its AP and MP back. A turn ends with SkEndTurn, or by itself after 20 actions. A team with no fighter alive loses. From round 12 on, fighters tire: each loses more HP every round, so no fight lasts for ever.
+The turn order sorts the fighters by initiative, highest first, and stays the same for the whole fight. When its turn starts, a fighter gets all its AP and MP back. A turn ends with SkEndTurn, or by itself after 20 actions. A team with no fighter alive loses. I may also have aims (SkAim), which end me when they are met: a fighter falls, reaches a place, or a round ends. From round 12 on, later on a large map, fighters tire: each loses more HP every round, so no fight lasts for ever.
 
 A spell with an area hits every living fighter in it, in turn order (`fightersHitBy:at:`). I look for a winner once all are hit: a blast that leaves nobody alive is a draw. A spell may push or pull the fighter it hits, or make its caster leap.
 
@@ -27,129 +27,13 @@ Class {
 		'beaconHolders',
 		'points',
 		'teams',
-		'unseenTeams'
+		'unseenTeams',
+		'aims'
 	],
 	#category : 'Skirmish-Engine-Battle',
 	#package : 'Skirmish-Engine',
 	#tag : 'Battle'
 }
-
-{ #category : 'challenges' }
-SkBattle class >> challengeArena: someFighters [
-	"The open field of the challenges, a hill in its middle, with someFighters on it."
-
-	^ self terrain: (SkTerrain rows: #( '0000000' '0000000' '0001000' '0000000' '0000000' )) fighters: someFighters
-]
-
-{ #category : 'challenges' }
-SkBattle class >> challengeFighter: aName team: aTeam hp: hp initiative: initiative at: aCell spell: aSpell [
-
-	^ (SkFighter named: aName team: aTeam)
-		  maxHp: hp;
-		  initiative: initiative;
-		  position: aCell;
-		  addSpell: aSpell;
-		  yourself
-]
-
-{ #category : 'challenges' }
-SkBattle class >> challengeFirstOrders [
-	"Ann ends her turn and nothing else; Bob, weaker, walks up to her and strikes."
-
-	| battle |
-	battle := self challengeArena: {
-			          (self
-				           challengeFighter: 'Ann'
-				           team: #red
-				           hp: 14
-				           initiative: 10
-				           at: 1 @ 3
-				           spell: self challengeStrike).
-			          (self
-				           challengeFighter: 'Bob'
-				           team: #blue
-				           hp: 6
-				           initiative: 5
-				           at: 6 @ 3
-				           spell: self challengeStrike) }.
-	battle control: 'Ann' with: (TacAIController ai: SkIdleAI).
-	battle control: 'Bob' with: (TacAIController ai: SkBruteAI).
-	^ battle
-]
-
-{ #category : 'challenges' }
-SkBattle class >> challengeFirstStrike [
-	"Ann and Cid are alike, but Ann plays first. Both start with SkBruteAI, so Ann walks into Cid's reach and he strikes first."
-
-	| battle |
-	battle := self challengeArena: {
-			          (self
-				           challengeFighter: 'Ann'
-				           team: #red
-				           hp: 14
-				           initiative: 10
-				           at: 1 @ 3
-				           spell: self challengeStrike).
-			          (self
-				           challengeFighter: 'Cid'
-				           team: #blue
-				           hp: 14
-				           initiative: 8
-				           at: 7 @ 3
-				           spell: self challengeStrike) }.
-	battle fighters do: [ :each | battle control: each name with: (TacAIController ai: SkBruteAI) ].
-	^ battle
-]
-
-{ #category : 'challenges' }
-SkBattle class >> challengeHealersDuty [
-	"Cid is stronger than Ann. Eve, who heals, starts with an AI that does nothing."
-
-	| battle mend |
-	mend := SkSpell
-		        named: 'Mend'
-		        cost: 3
-		        range: 0
-		        to: 3
-		        heal: 3.
-	battle := self challengeArena: {
-			          (self
-				           challengeFighter: 'Ann'
-				           team: #red
-				           hp: 16
-				           initiative: 10
-				           at: 1 @ 2
-				           spell: self challengeStrike).
-			          (self
-				           challengeFighter: 'Eve'
-				           team: #red
-				           hp: 8
-				           initiative: 9
-				           at: 1 @ 4
-				           spell: mend).
-			          (self
-				           challengeFighter: 'Cid'
-				           team: #blue
-				           hp: 22
-				           initiative: 8
-				           at: 7 @ 3
-				           spell: self challengeStrike) }.
-	battle control: 'Ann' with: (TacAIController ai: SkBruteAI).
-	battle control: 'Eve' with: (TacAIController ai: SkIdleAI).
-	battle control: 'Cid' with: (TacAIController ai: SkBruteAI).
-	^ battle
-]
-
-{ #category : 'challenges' }
-SkBattle class >> challengeStrike [
-
-	^ SkSpell
-		  named: 'Strike'
-		  cost: 3
-		  range: 1
-		  to: 1
-		  damage: 5
-]
 
 { #category : 'examples' }
 SkBattle class >> exampleFight [
@@ -272,7 +156,7 @@ SkBattle class >> exampleWithMages [
 
 { #category : 'rules' }
 SkBattle class >> firstRoundOfExhaustion [
-	"From this round on, fighters lose HP as their turns start."
+	"From this round on, fighters lose HP as their turns start, on a map of 9 cells or less. A larger map gives them longer: ask the battle."
 
 	^ 12
 ]
@@ -302,9 +186,16 @@ SkBattle class >> sampleAIFor: aSpell [
 
 { #category : 'instance creation' }
 SkBattle class >> terrain: aTerrain fighters: aCollection [
-	"Check the start and start the first turn."
+	"Check the start and start the first turn. A team wins when it is the last one standing."
 
-	^ self new setTerrain: aTerrain fighters: aCollection
+	^ self terrain: aTerrain fighters: aCollection aims: #(  )
+]
+
+{ #category : 'instance creation' }
+SkBattle class >> terrain: aTerrain fighters: aCollection aims: someAims [
+	"As terrain:fighters:, with other ways to win: someAims, SkAims."
+
+	^ self new setTerrain: aTerrain fighters: aCollection aims: someAims
 ]
 
 { #category : 'applying' }
@@ -363,6 +254,13 @@ SkBattle >> afterActionOf: aFighter [
 	isOver ifTrue: [ ^ self ].
 	aFighter isAlive ifFalse: [ ^ self endTurn ].
 	self countAction
+]
+
+{ #category : 'accessing' }
+SkBattle >> aims [
+	"The ways to win besides being the last team standing."
+
+	^ aims
 ]
 
 { #category : 'accessing' }
@@ -569,13 +467,15 @@ SkBattle >> checkTurnOf: aName [
 
 { #category : 'private' }
 SkBattle >> checkVictory [
-	"End the battle when a single team is left, or nobody. A team whose living fighters this copy leaves out is still there: an AI in fog wins nothing by losing sight of its enemies."
+	"End the battle when a single team is left, or nobody, or when an aim is met. A team whose living fighters this copy leaves out is still there: an AI in fog wins nothing by losing sight of its enemies."
 
-	| left |
+	| left met |
 	left := self livingFighters collect: [ :each | each team ] as: Set.
 	left addAll: unseenTeams.
-	left size = 1 ifTrue: [ ^ self endWith: (SkBattleEnded winner: left anyOne round: round) ].
-	left ifEmpty: [ self endWith: (SkBattleEnded drawInRound: round) ]
+	left ifEmpty: [ ^ self endWith: (SkBattleEnded drawInRound: round) ].
+	met := aims select: [ :each | (left includes: each team) and: [ each isMetIn: self ] ].
+	left size = 1 ifTrue: [ met ifEmpty: [ ^ self endWith: (SkBattleEnded winner: left anyOne round: round) ] ].
+	self endOnAims: met
 ]
 
 { #category : 'AI hooks' }
@@ -678,6 +578,18 @@ SkBattle >> end: aKind of: aFighter [
 ]
 
 { #category : 'private' }
+SkBattle >> endOnAims: someAims [
+	"someAims are met: end the battle. Their team wins, or it is a draw when both teams have one. Without any, the battle goes on."
+
+	| winners |
+	winners := someAims collect: [ :each | each team ] as: Set.
+	winners ifEmpty: [ ^ self ].
+	self endWith: (winners size = 1
+			 ifTrue: [ SkBattleEnded winner: winners anyOne round: round because: someAims first outcome ]
+			 ifFalse: [ SkBattleEnded drawInRound: round ])
+]
+
+{ #category : 'private' }
 SkBattle >> endOnPoints [
 	"End the battle: the team with the most points wins, or it is a draw when the best are even."
 
@@ -693,10 +605,11 @@ SkBattle >> endOnPoints [
 
 { #category : 'private' }
 SkBattle >> endRound [
-	"Each team scores its beacons. A team with the points to win ends the battle. No fight lasts for ever: fighters tire more each round (see exhaust:)."
+	"Each team scores its beacons. A team with the points to win ends the battle, and so does an aim met as the round ends. No fight lasts for ever: fighters tire more each round (see exhaust:)."
 
 	self scoreBeacons.
-	(self teams anySatisfy: [ :each | (self pointsOf: each) >= self class pointsToWin ]) ifTrue: [ self endOnPoints ]
+	(self teams anySatisfy: [ :each | (self pointsOf: each) >= self class pointsToWin ]) ifTrue: [ ^ self endOnPoints ].
+	self endOnAims: (aims select: [ :each | each isMetAtEndOfRoundIn: self ])
 ]
 
 { #category : 'private' }
@@ -776,7 +689,7 @@ SkBattle >> exhaustionOf: aFighter [
 SkBattle >> exhaustionOf: aFighter inRound: aNumber [
 	"The HP aFighter loses to exhaustion when its turn starts in round aNumber: none in the first rounds, then a twentieth of its max HP, then two and so on, rounded up."
 
-	^ (aFighter maxHp * (aNumber - self class firstRoundOfExhaustion + 1 max: 0) / 20) ceiling
+	^ (aFighter maxHp * (aNumber - self firstRoundOfExhaustion + 1 max: 0) / 20) ceiling
 ]
 
 { #category : 'accessing' }
@@ -809,6 +722,13 @@ SkBattle >> fightersHitBy: aSpell at: aCell [
 	"The living fighters a cast of aSpell at aCell would hit, in turn order."
 
 	^ self livingFighters select: [ :each | aSpell hits: each position around: aCell in: terrain ]
+]
+
+{ #category : 'reading' }
+SkBattle >> firstRoundOfExhaustion [
+	"From this round on, fighters lose HP as their turns start: a round later for every 3 cells of the longer side of my map past 9, as the walk takes longer."
+
+	^ self class firstRoundOfExhaustion + ((terrain width max: terrain height) - 9 // 3 max: 0)
 ]
 
 { #category : 'applying' }
@@ -1264,15 +1184,17 @@ SkBattle >> scoreBeacons [
 ]
 
 { #category : 'initialization' }
-SkBattle >> setTerrain: aTerrain fighters: aCollection [
-	"Names find fighters and their controllers, and the copies an AI gets share them: they never change. Nobody holds a beacon yet, and no team has points. I leave out no fighter: a copy may (see postCopyLeavingOut:)."
+SkBattle >> setTerrain: aTerrain fighters: aCollection aims: someAims [
+	"Names find fighters and their controllers, and the copies an AI gets share them: they never change, and neither do my aims. Nobody holds a beacon yet, and no team has points. I leave out no fighter: a copy may (see postCopyLeavingOut:)."
 
 	terrain := aTerrain.
 	fighters := aCollection asArray.
+	aims := someAims asArray.
 	self checkStart.
 	teams := (fighters collect: [ :each | each team ] as: OrderedCollection) removeDuplicates asArray.
 	unseenTeams := #(  ).
 	turnOrder := self initiativeOrder.
+	aims do: [ :each | each checkIn: self ].
 	self setUpLogAndControllersOf: (fighters collect: [ :each | each name ]).
 	marks := OrderedCollection new.
 	beaconHolders := Array new: terrain beacons size.
@@ -1286,6 +1208,8 @@ SkBattle >> setTerrain: aTerrain fighters: aCollection [
 	fighters do: [ :each | each name beReadOnlyObject ].
 	turnOrder beReadOnlyObject.
 	teams beReadOnlyObject.
+	aims beReadOnlyObject.
+	aims do: [ :each | each beReadOnlyObject ].
 	self lock
 ]
 

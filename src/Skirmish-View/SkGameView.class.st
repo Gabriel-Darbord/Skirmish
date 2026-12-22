@@ -1,16 +1,15 @@
 "
-I am the game: a window that shows the menu, a challenge, a tournament's results, or a battle under a bar with a Menu button.
+I am the game: a window that shows the menu, the story, the puzzles, a challenge, a tournament's results, or a battle under a bar with a Menu button.
 
 	SkGameView open
 
-The menu offers the arena (two teams, a map, and fog or not, to watch or play), a tournament of every team, the challenges, and the AIs: New AI makes one from a template and opens it in the system browser. I keep, while I am open, the choices made in the arena, the AI chosen for each fighter of each challenge, and the best verdict of each challenge.
+The menu offers the arena (two teams, a map, and fog or not, to watch or play), the story and the puzzles, the challenges, a tournament of every team, and the AIs: New AI makes one from a template and opens it in the system browser. I keep, while I am open, the choices made in the arena, the AI chosen for each fighter of each challenge and mission, and what the last AI tried on the puzzles solves. How far the player got is in SkProgress default, which outlives me.
 "
 Class {
 	#name : 'SkGameView',
 	#superclass : 'BlElement',
 	#instVars : [
 		'battleView',
-		'bestVerdicts',
 		'aiChoices',
 		'arenaChoices',
 		'browseAction',
@@ -18,7 +17,9 @@ Class {
 		'picture',
 		'opening',
 		'newTeamsClass',
-		'job'
+		'job',
+		'puzzleAI',
+		'solvedByAI'
 	],
 	#category : 'Skirmish-View',
 	#package : 'Skirmish-View'
@@ -54,10 +55,10 @@ SkGameView class >> packageOfNewAIs [
 ]
 
 { #category : 'accessing' }
-SkGameView >> aisOf: aChallenge [
-	"The AI class of each fighter of the player in aChallenge, by fighter name, as chosen so far. They start as the challenge's own."
+SkGameView >> aisOf: aScenario [
+	"The AI class of each fighter of the player in aScenario, a challenge or a mission, by fighter name, as chosen so far. They start as the scenario's own."
 
-	^ aiChoices at: aChallenge name ifAbsentPut: [ aChallenge startingAIs ]
+	^ aiChoices at: aScenario name ifAbsentPut: [ aScenario startingAIs ]
 ]
 
 { #category : 'accessing' }
@@ -65,16 +66,6 @@ SkGameView >> battleView [
 	"The battle view I show, or nil while I show the menu."
 
 	^ battleView
-]
-
-{ #category : 'actions' }
-SkGameView >> chooseNextAIOf: aName in: aChallenge [
-	"Give the fighter named aName the AI that comes after its own among every AI of the image."
-
-	| ais all |
-	ais := self aisOf: aChallenge.
-	all := SkAI all.
-	ais at: aName put: (all at: (all indexOf: (ais at: aName)) \\ all size + 1)
 ]
 
 { #category : 'private' }
@@ -145,18 +136,6 @@ SkGameView >> fight: aMatch for: aSide [
 				('New draft' -> [ self play: aSide in: aMatch ]) }
 ]
 
-{ #category : 'building' }
-SkGameView >> goalsLineOf: aChallenge [
-
-	^ String streamContents: [ :stream |
-			  stream nextPutAll: 'Goals: '.
-			  aChallenge goals do: [ :each | stream print: each ] separatedBy: [ stream nextPutAll: ', ' ].
-			  stream
-				  nextPutAll: '. ';
-				  nextPutAll: (self progressIn: aChallenge);
-				  nextPut: $. ]
-]
-
 { #category : 'jobs' }
 SkGameView >> inUI: aBlock [
 	"Run aBlock in the window's process, at its next frame."
@@ -168,9 +147,9 @@ SkGameView >> inUI: aBlock [
 SkGameView >> initialize [
 
 	super initialize.
-	bestVerdicts := Dictionary new.
 	aiChoices := Dictionary new.
 	arenaChoices := Dictionary new.
+	puzzleAI := SkTacticianAI.
 	browseAction := [ :aClass | aClass browse ].
 	opening := [ :window | window open ].
 	newAIsPackage := self class packageOfNewAIs.
@@ -192,14 +171,14 @@ SkGameView >> isRunningAJob [
 ]
 
 { #category : 'private' }
-SkGameView >> judge: aBattle of: aChallenge [
-	"The verdict of aBattle, as lines for the panel. I keep it when it meets as many goals as the best so far, or more."
+SkGameView >> judge: aBattle of: aScenario by: aWay [
+	"The verdict of aBattle, which a person played (#hand) or AIs did (#ais), as lines for the panel, and the text that closes aScenario once won. The player's progress keeps the best."
 
 	| verdict |
-	verdict := aChallenge verdictOf: aBattle.
-	(bestVerdicts at: aChallenge name ifAbsent: [ verdict ]) metCount <= verdict metCount ifTrue: [
-		bestVerdicts at: aChallenge name put: verdict ].
-	^ verdict lines
+	verdict := aScenario verdictOf: aBattle.
+	SkProgress default note: verdict of: aScenario by: aWay.
+	(aScenario closing isEmpty or: [ verdict metCount = 0 ]) ifTrue: [ ^ verdict lines ].
+	^ verdict lines , { aScenario closing }
 ]
 
 { #category : 'drafting' }
@@ -293,6 +272,18 @@ SkGameView >> newChoiceOf: aKey as: aChoice among: someChoices [
 			  self showMenu ]
 ]
 
+{ #category : 'puzzles' }
+SkGameView >> newChoiceOfPuzzleAI [
+	"A button with the AI to try on the puzzles; a click chooses the next AI of the image."
+
+	| all |
+	^ TacButton label: puzzleAI name do: [
+			  all := SkAI all.
+			  puzzleAI := all at: (all indexOf: puzzleAI) \\ all size + 1.
+			  solvedByAI := nil.
+			  self showPuzzles ]
+]
+
 { #category : 'building' }
 SkGameView >> newLadderSectionOf: teams maps: maps [
 	"The house teams by rating once they are rated, else a button to rate them; then a Rate button for each other of teams that can fight. Without a map to fight on, there is no ladder."
@@ -357,10 +348,11 @@ SkGameView >> newMenu [
 	^ self newScreen: {
 			  (self newTitle: 'Skirmish').
 			  (self newArenaSectionOf: teams maps: maps).
+			  self newStorySection.
+			  self newChallengesSection.
 			  (self newTeamsSectionOf: teams).
 			  (self newLadderSectionOf: teams maps: maps).
 			  (self newTournamentSectionOf: teams maps: maps).
-			  self newChallengesSection.
 			  self newAIsSection }
 ]
 
@@ -424,6 +416,20 @@ SkGameView >> newRowOfHouseTeam: aTeam rated: aRating [
 			  (self newNote: aTeam summary) }
 ]
 
+{ #category : 'puzzles' }
+SkGameView >> newRowOfPuzzle: aPuzzle [
+
+	| lines |
+	lines := { ((SkProgress default isWon: aPuzzle by: #hand)
+		          ifTrue: [ 'Solved' ]
+		          ifFalse: [ 'Not solved yet' ]) }.
+	(solvedByAI isNotNil and: [ solvedByAI includes: aPuzzle name ]) ifTrue: [ lines := lines , { (puzzleAI name , ' solves it') } ].
+	^ self newRow: {
+			  ((SkBattlePanel newLabel: aPuzzle name) constraintsDo: [ :c | c horizontal exact: 200 ]).
+			  (TacButton label: 'Play' do: [ self playPuzzle: aPuzzle ]).
+			  (self newNote: ('. ' join: lines)) }
+]
+
 { #category : 'building' }
 SkGameView >> newScreen: someElements [
 	"A screen of someElements, one under the other. It scrolls, as it may grow longer than the window."
@@ -451,6 +457,29 @@ SkGameView >> newSection: aTitle with: someElements [
 		  addChild: (SkBattlePanel newHeading: aTitle);
 		  addChildren: someElements;
 		  yourself
+]
+
+{ #category : 'building' }
+SkGameView >> newStorySection [
+	"The story and the puzzles, each with a screen of its own."
+
+	| progress missions puzzles |
+	progress := SkProgress default.
+	missions := SkMission all.
+	puzzles := SkPuzzle all.
+	^ self newSection: 'Story and puzzles' with: {
+			  (self newRow: {
+					   ((SkBattlePanel newLabel: 'The Lamp Company') constraintsDo: [ :c | c horizontal exact: 200 ]).
+					   (TacButton label: 'Story' do: [ self showStory ]).
+					   (self newNote: ('{1} of {2} missions won' format: {
+								     (missions count: [ :each | (progress isWon: each by: #hand) or: [ progress isWon: each by: #ais ] ]).
+								     missions size })) }).
+			  (self newRow: {
+					   ((SkBattlePanel newLabel: 'Win in one round') constraintsDo: [ :c | c horizontal exact: 200 ]).
+					   (TacButton label: 'Puzzles' do: [ self showPuzzles ]).
+					   (self newNote: ('{1} of {2} puzzles solved' format: {
+								     (puzzles count: [ :each | progress isWon: each by: #hand ]).
+								     puzzles size })) }) }
 ]
 
 { #category : 'building' }
@@ -491,6 +520,30 @@ SkGameView >> newTournamentSectionOf: teams maps: maps [
 				   (self newNote: ('{1} teams, every one against every other on each map, on both sides' format: { fighting size })) }) }
 ]
 
+{ #category : 'story' }
+SkGameView >> offersAfter: aMission [
+	"What the end of aMission offers, besides playing it again: its own screen, and the next one, if any."
+
+	| missions index |
+	missions := SkMission all.
+	index := missions findFirst: [ :each | each name = aMission name ].
+	^ { ('Mission' -> [ self showMission: aMission ]) } , (index = missions size
+		   ifTrue: [ { ('Story' -> [ self showStory ]) } ]
+		   ifFalse: [ { ('Next' -> [ self showMission: (missions at: index + 1) ]) } ])
+]
+
+{ #category : 'puzzles' }
+SkGameView >> offersAfterPuzzle: aPuzzle [
+	"The next puzzle, if any, and the list of them."
+
+	| puzzles index |
+	puzzles := SkPuzzle all.
+	index := puzzles findFirst: [ :each | each name = aPuzzle name ].
+	^ (index < puzzles size
+		   ifTrue: [ { ('Next' -> [ self playPuzzle: (puzzles at: index + 1) ]) } ]
+		   ifFalse: [ #(  ) ]) , { ('Puzzles' -> [ self showPuzzles ]) }
+]
+
 { #category : 'accessing' }
 SkGameView >> picture [
 	"The panel of the replay watched over the rating screen, if any."
@@ -503,6 +556,42 @@ SkGameView >> play: aSide in: aMatch [
 	"A person plays the team of aSide in aMatch, AIs the other: first its draft, then the fight."
 
 	self draft: aMatch newDraft for: aSide
+]
+
+{ #category : 'story' }
+SkGameView >> playMission: aMission [
+	"A person plays the company by hand, AIs the others."
+
+	| view |
+	view := SkBattleView on: aMission newBattleForAPerson.
+	view whenOverShow: [ :battle | self judge: battle of: aMission by: #hand ].
+	self
+		show: view
+		titled: aMission name
+		with: { (TacButton quietLabel: 'Start over' do: [ self playMission: aMission ]) }
+		offering: { ('Again' -> [ self playMission: aMission ]) } , (self offersAfter: aMission)
+]
+
+{ #category : 'puzzles' }
+SkGameView >> playPuzzle: aPuzzle [
+	"A person plays aPuzzle. The bar offers to start over at any time, and to see a solution."
+
+	| view |
+	view := SkBattleView on: aPuzzle newBattleForAPerson.
+	view prologue: { aPuzzle briefing }.
+	view whenOverShow: [ :battle |
+			self judge: battle of: aPuzzle by: #hand.
+			{ (battle winner = aPuzzle team
+				 ifTrue: [ 'Solved!' ]
+				 ifFalse: [ 'Not solved: the enemies are still there.' ]) } ].
+	self
+		show: view
+		titled: aPuzzle name
+		with: {
+				(TacButton label: 'Start over' do: [ self playPuzzle: aPuzzle ]).
+				(TacButton quietLabel: 'Solution' do: [ self showSolutionOf: aPuzzle ]).
+				(TacButton quietLabel: 'Puzzles' do: [ self showPuzzles ]) }
+		offering: { ('Again' -> [ self playPuzzle: aPuzzle ]) } , (self offersAfterPuzzle: aPuzzle)
 ]
 
 { #category : 'accessing' }
@@ -528,16 +617,18 @@ SkGameView >> popOut: aBattleView titled: aString [
 ]
 
 { #category : 'accessing' }
-SkGameView >> progressIn: aChallenge [
-	"How far the player got in aChallenge, in one run: 'Not tried', 'Best: 1 of 2 goals', or 'Solved'."
+SkGameView >> progressIn: aScenario [
+	"How far the player's AIs got in aScenario, in one run: 'Not tried', 'Best: 1 of 2 goals', or 'Solved'."
 
-	^ bestVerdicts
-		  at: aChallenge name
-		  ifPresent: [ :verdict |
-				  verdict isComplete
-					  ifTrue: [ 'Solved' ]
-					  ifFalse: [ 'Best: ' , verdict printString ] ]
-		  ifAbsent: [ 'Not tried' ]
+	^ SkProgress default summaryOf: aScenario by: #ais
+]
+
+{ #category : 'story' }
+SkGameView >> progressInMission: aMission [
+
+	^ 'By hand: {1}. By AIs: {2}' format: {
+			  (SkProgress default summaryOf: aMission by: #hand).
+			  (SkProgress default summaryOf: aMission by: #ais) }
 ]
 
 { #category : 'jobs' }
@@ -618,19 +709,23 @@ SkGameView >> rateHouseTeams [
 
 { #category : 'actions' }
 SkGameView >> run: aChallenge [
-	"Run aChallenge with the AIs as chosen, as Watch does. Once it ends, the panel shows its verdict, which I keep if it is the best so far and the fight is one run of the AIs' code: a fight during which their code changed, or that played on after it did, or whose turn was debugged, mixes two versions of it."
+
+	self run: aChallenge offering: { ('AIs' -> [ self tryChallenge: aChallenge ]) }
+]
+
+{ #category : 'actions' }
+SkGameView >> run: aScenario offering: someOffers [
+	"Run aScenario with the AIs as chosen, as Watch does. Once it ends, the panel shows its verdict, which the player's progress keeps if it is the best so far and the fight is one run of the AIs' code: a fight during which their code changed, or that played on after it did, or whose turn was debugged, mixes two versions of it."
 
 	| view ais code |
-	ais := (self aisOf: aChallenge) copy.
+	ais := (self aisOf: aScenario) copy.
 	code := ais collect: [ :each | each playingMethods ].
-	view := SkReplayView live: ((aChallenge replayWithAIs: ais of: #(  )) branchAt: 0).
+	view := SkReplayView live: ((aScenario replayWithAIs: ais of: #(  )) branchAt: 0).
 	view whenOverShow: [ :battle |
 			(view isOneRun and: [ code = (ais collect: [ :each | each playingMethods ]) ])
-				ifTrue: [ self judge: battle of: aChallenge ]
-				ifFalse: [ (aChallenge verdictOf: battle) lines , #( 'Not counted: the AIs changed during the fight.' ) ] ].
-	self show: view titled: aChallenge name offering: {
-			('Again' -> [ self run: aChallenge ]).
-			('AIs' -> [ self tryChallenge: aChallenge ]) }
+				ifTrue: [ self judge: battle of: aScenario by: #ais ]
+				ifFalse: [ (aScenario verdictOf: battle) lines , #( 'Not counted: the AIs changed during the fight.' ) ] ].
+	self show: view titled: aScenario name offering: { ('Again' -> [ self run: aScenario offering: someOffers ]) } , someOffers
 ]
 
 { #category : 'jobs' }
@@ -701,6 +796,17 @@ SkGameView >> runTournamentOf: aTournament [
 SkGameView >> show: aBattleView titled: aString offering: someOffers [
 	"Show aBattleView under a bar with a Menu button, aString and a Pop out button, instead of what I show, and start it. Once its fight is over, it offers each of someOffers, as name -> block."
 
+	self
+		show: aBattleView
+		titled: aString
+		with: #(  )
+		offering: someOffers
+]
+
+{ #category : 'showing' }
+SkGameView >> show: aBattleView titled: aString with: someButtons offering: someOffers [
+	"As show:titled:offering:, with someButtons in the bar."
+
 	battleView := aBattleView.
 	someOffers do: [ :each | aBattleView whenOverOffer: each key do: each value ].
 	aBattleView constraintsDo: [ :c |
@@ -709,8 +815,8 @@ SkGameView >> show: aBattleView titled: aString offering: someOffers [
 	self
 		removeChildren;
 		addChild: (self newBarWith: {
-						 (SkBattlePanel newLabel: aString).
-						 (TacButton quietLabel: 'Pop out' do: [ self popOut: aBattleView titled: aString ]) });
+						 ((SkBattlePanel newLabel: aString) constraintsDo: [ :c | c linear vertical alignCenter ]).
+						 (TacButton quietLabel: 'Pop out' do: [ self popOut: aBattleView titled: aString ]) } , someButtons);
 		addChild: aBattleView.
 	aBattleView start
 ]
@@ -737,6 +843,43 @@ SkGameView >> showMenu [
 	self
 		removeChildren;
 		addChild: self newMenu
+]
+
+{ #category : 'story' }
+SkGameView >> showMission: aMission [
+	"Show aMission before it starts. The bar offers to play it by hand, or with the AIs chosen."
+
+	self
+		showScenario: aMission
+		bar: {
+				(TacButton label: 'Story' do: [ self showStory ]).
+				(TacButton label: 'Play' do: [ self playMission: aMission ]).
+				(TacButton label: 'Send the AIs' do: [ self run: aMission offering: (self offersAfter: aMission) ]) }
+		summary: (self progressInMission: aMission)
+]
+
+{ #category : 'puzzles' }
+SkGameView >> showPuzzles [
+	"The puzzles, easiest first, and which are solved, by hand or by the AI last tried on them all."
+
+	| puzzles ai |
+	puzzles := SkPuzzle all.
+	ai := self newRow: {
+			      self newChoiceOfPuzzleAI.
+			      (TacButton label: 'Try it on all' do: [ self tryAIOnPuzzles ]).
+			      (self newNote:
+				       (solvedByAI ifNil: [ 'See how many puzzles one AI solves, when it plays every fighter.' ] ifNotNil: [ :solved |
+						        '{1} solves {2} of {3}' format: {
+								        puzzleAI name.
+								        solved size.
+								        puzzles size } ])) }.
+	self
+		showScreen: {
+				(self newTitle: 'Puzzles').
+				(self newNote: 'Win before the round ends. Your fighters all play first, and you can start over as often as you like.').
+				(self newSection: 'By hand' with: (puzzles collect: [ :each | self newRowOfPuzzle: each ])).
+				(self newSection: 'With an AI' with: { ai }) }
+		bar: #(  )
 ]
 
 { #category : 'showing' }
@@ -802,6 +945,60 @@ SkGameView >> showReportOfFight: aResult [
 ]
 
 { #category : 'showing' }
+SkGameView >> showScenario: aScenario bar: someButtons summary: aString [
+	"What aScenario, a challenge or a mission, asks for, and the AI of each fighter of the player (see SkScenarioView)."
+
+	self
+		showScreen: {
+				(self newTitle: aScenario name).
+				((SkScenarioView on: aScenario ais: (self aisOf: aScenario) summary: aString)
+					 whenBrowsingDo: [ :aClass | browseAction value: aClass ];
+					 yourself) }
+		bar: someButtons
+]
+
+{ #category : 'showing' }
+SkGameView >> showScreen: someElements bar: someButtons [
+	"Show a screen of someElements under a bar of someButtons, instead of what I show."
+
+	battleView := nil.
+	self
+		removeChildren;
+		addChild: (self newBarWith: someButtons);
+		addChild: (self newScreen: someElements)
+]
+
+{ #category : 'puzzles' }
+SkGameView >> showSolutionOf: aPuzzle [
+	"Play the solution of aPuzzle. A person can pause it, step it and go back, as any replay."
+
+	self
+		show: (SkReplayView replaying: aPuzzle solutionReplay)
+		titled: aPuzzle name , ', solved'
+		with: {
+				(TacButton label: 'Play it' do: [ self playPuzzle: aPuzzle ]).
+				(TacButton quietLabel: 'Puzzles' do: [ self showPuzzles ]) }
+		offering: { ('Again' -> [ self showSolutionOf: aPuzzle ]) } , (self offersAfterPuzzle: aPuzzle)
+]
+
+{ #category : 'story' }
+SkGameView >> showStory [
+	"The missions, in the order of the story, and how far the player got in each, by hand and with AIs."
+
+	self
+		showScreen: {
+				(self newTitle: 'The Lamp Company').
+				(self newNote: 'Play each mission by hand, or have your AIs play it.') } , (SkMission all withIndexCollect: [ :each :index |
+					 self newRow: {
+							 ((SkBattlePanel newLabel: ('{1}. {2}' format: {
+										    index.
+										    each name })) constraintsDo: [ :c | c horizontal exact: 200 ]).
+							 (TacButton label: 'Open' do: [ self showMission: each ]).
+							 (self newNote: (self progressInMission: each)) } ])
+		bar: #(  )
+]
+
+{ #category : 'showing' }
 SkGameView >> showTeam: aTeam [
 	"Each character of aTeam: its figure, its kit, its build and its AI, with a button to open the AI's code. Then its coach, if it is not the plain one."
 
@@ -861,28 +1058,31 @@ SkGameView >> teamsToEditAmong: teams [
 	^ teams select: [ :each | (SkTeamDraft canEdit: each) and: [ each method package ~= SkTeam package ] ]
 ]
 
+{ #category : 'puzzles' }
+SkGameView >> tryAIOnPuzzles [
+	"Have the AI chosen play every puzzle, saying how it goes, then show which it solves."
+
+	self
+		runJob: ('{1} plays the puzzles' format: { puzzleAI name })
+		doing: [ :say |
+				SkPuzzle all
+					select: [ :each |
+							say value: each name.
+							each isSolvedBy: puzzleAI ]
+					thenCollect: [ :each | each name ] ]
+		then: [ :names |
+				solvedByAI := names.
+				self showPuzzles ]
+]
+
 { #category : 'actions' }
 SkGameView >> tryChallenge: aChallenge [
-	"Show aChallenge: its briefing, its goals, how far the player got, and for each fighter of the player's team a button showing its AI, which a click changes to the next AI, and Browse. The bar offers to run the challenge with these AIs."
+	"Show aChallenge before it starts. The bar offers to run it with the AIs chosen."
 
-	| ais |
-	ais := self aisOf: aChallenge.
-	battleView := nil.
 	self
-		removeChildren;
-		addChild: (self newBarWith: { (TacButton label: 'Run' do: [ self run: aChallenge ]) });
-		addChild: (self newScreen: {
-						 (self newTitle: aChallenge name).
-						 (SkBattlePanel newLabel: aChallenge briefing).
-						 (self newNote: (self goalsLineOf: aChallenge)) } , (aChallenge fighters collect: [ :each |
-									  self newRow: {
-												  ((SkBattlePanel newLabel: ('{1} ({2})' format: {
-																	     each name.
-																	     each team })) constraintsDo: [ :c | c horizontal exact: 120 ]).
-												  (TacButton label: (ais at: each name) name do: [
-															   self chooseNextAIOf: each name in: aChallenge.
-															   self tryChallenge: aChallenge ]).
-												  (TacButton label: 'Browse' do: [ browseAction value: (ais at: each name) ]) } ]))
+		showScenario: aChallenge
+		bar: { (TacButton label: 'Run' do: [ self run: aChallenge ]) }
+		summary: (self progressIn: aChallenge)
 ]
 
 { #category : 'actions' }

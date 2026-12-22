@@ -5,7 +5,7 @@ The engine counts cells from 1@1, IsoTiles from 0@0. `boardCellOf:` and `battleC
 
 I hold the action the person chose: a move, or the spell named by `chosenSpell`. `actionOf:at:` makes it for a clicked cell. When IsoMapElement asks `pathsFor:` where a unit may go, I ask the battle whether that action is legal at each cell, and the board tints those cells. The rules stay in the engine.
 
-I also hold who holds each beacon and the points of each team.
+I also hold who holds each beacon and the points of each team, and the cells a team must reach.
 
 On a map with fog, my `viewer` is the team whose sight I show, or nil to show all. I work out the cells it sees from where its fighters stand on me, so that they follow the playback, not the battle. I leave out of my entities to draw the enemies it does not see, and I judge the person's actions on the battle as it sees it (`seenBattle`), so that the tints tell nothing of them.
 
@@ -252,6 +252,15 @@ SkBoardMap >> give: aKind to: aName [
 	| kinds |
 	kinds := (self statusesOf: aName) copyWithout: aKind.
 	statuses at: aName put: (SkStatus kinds select: [ :each | each = aKind or: [ kinds includes: each ] ])
+]
+
+{ #category : 'beacons' }
+SkBoardMap >> goalAt: aCell ifFound: foundBlock ifNone: noneBlock [
+	"Evaluate foundBlock with the team that an aim asks to reach aCell, a cell of my grid."
+
+	| cell |
+	cell := self battleCellOf: aCell.
+	^ battle aims detect: [ :each | each cells includes: cell ] ifFound: [ :aim | foundBlock value: aim team ] ifNone: noneBlock
 ]
 
 { #category : 'grounds' }

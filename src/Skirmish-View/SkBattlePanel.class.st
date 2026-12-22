@@ -124,7 +124,13 @@ SkBattlePanel class >> wrap: aString [
 { #category : 'showing' }
 SkBattlePanel >> addButton: aString selected: aBoolean do: aBlock [
 
-	buttonBar addChild: (TacButton label: aString selected: aBoolean do: aBlock)
+	buttonBar addChild: ((TacButton label: aString selected: aBoolean do: aBlock)
+			 margin: (BlInsets
+					  top: 0
+					  right: 6
+					  bottom: 6
+					  left: 0);
+			 yourself)
 ]
 
 { #category : 'showing' }
@@ -166,13 +172,14 @@ SkBattlePanel >> buttons [
 
 { #category : 'initialization' }
 SkBattlePanel >> initialize [
+	"The buttons wrap onto another line when they are too many or too wide for one. A flow layout has no spacing: each button has a margin."
 
 	super initialize.
 	logLines := OrderedCollection new.
 	logLabels := OrderedCollection new.
 	statusColumn := self newColumn.
 	buttonBar := BlElement new
-		             layout: (BlLinearLayout horizontal cellSpacing: 6);
+		             layout: BlFlowLayout horizontal;
 		             constraintsDo: [ :c |
 				             c horizontal matchParent.
 				             c vertical fitContent ];

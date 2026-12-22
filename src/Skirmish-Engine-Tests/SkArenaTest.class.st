@@ -545,8 +545,10 @@ SkArenaTest >> testMapsAreFoundByTheirPragma [
 			('Field' -> #meadow).
 			('Ford' -> #meadow).
 			('Glade' -> #meadow).
+			('Gorge' -> #ruins).
 			('Mire' -> #marsh).
-			('Temple' -> #ruins) }
+			('Temple' -> #ruins).
+			('Terrace' -> #meadow) }
 ]
 
 { #category : 'tests - maps' }
@@ -609,9 +611,9 @@ SkArenaTest >> testTeamsOfTheSameNameCannotFight [
 
 { #category : 'tests - maps' }
 SkArenaTest >> testTheGamesMapsAreMirrored [
-	"Neither side has the better half: each row of heights and of grounds reads the same both ways, and so do the start cells."
+	"Neither side has the better half: each row of heights and of grounds reads the same both ways, and so do the start cells. Only Terrace is uneven, on purpose: a match of a tournament is played on both sides."
 
-	SkArenaMap all do: [ :map |
+	SkArenaMap all reject: [ :map | map name = 'Terrace' ] thenDo: [ :map |
 			| terrain |
 			terrain := map terrain.
 			terrain cellsDo: [ :cell |
