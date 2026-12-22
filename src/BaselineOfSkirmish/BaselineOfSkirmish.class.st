@@ -8,7 +8,7 @@ Groups:
 - ViewTests: the view's tests. They use Bloc's BlSpaceTestCase and the engine tests' SkBlockAI.
 - default: all four.
 
-Check Tactics out next to Skirmish (see tacticsRepositoryFor:), then:
+Tactics comes from GitHub, or from its checkout next to Skirmish's when there is one:
 
 	Metacello new
 		baseline: 'Skirmish';
@@ -65,14 +65,18 @@ BaselineOfSkirmish >> stopZincLoggingToTranscript [
 
 { #category : 'baselines' }
 BaselineOfSkirmish >> tacticsRepositoryFor: spec [
-	"Tactics loads from its checkout next to Skirmish's. Loaded from tonel:///a/b/Skirmish/src, I answer tonel:///a/b/Tactics/src, and the same for gitlocal://, as Iceberg loads. From anywhere else, I cannot tell where Tactics is."
 
-	| url scheme skirmish |
-	url := self packageRepositoryURLForSpec: spec.
-	scheme := #( 'tonel://' 'gitlocal://' ) detect: [ :each | url beginsWith: each ] ifNone: [
-			          self error: 'Skirmish was loaded from "' , url
-				          ,
-				          '": it needs Tactics next to it. Clone both side by side, and load Skirmish from its checkout, with tonel:// or gitlocal://' ].
-	skirmish := (url allButFirst: scheme size) asFileReference.
-	^ scheme , (skirmish parent parent / 'Tactics' / 'src') fullName
+	^ self tacticsRepositoryNextTo: (self packageRepositoryURLForSpec: spec)
+]
+
+{ #category : 'baselines' }
+BaselineOfSkirmish >> tacticsRepositoryNextTo: aUrl [
+	"Where Tactics loads from when Skirmish loads from aUrl: GitHub, unless Skirmish comes from a checkout, as tonel:///a/b/Skirmish/src, with one of Tactics next to it. Then that one, so that both can be changed together."
+
+	#( 'tonel://' 'gitlocal://' ) do: [ :scheme |
+			(aUrl beginsWith: scheme) ifTrue: [
+					| tactics |
+					tactics := (aUrl allButFirst: scheme size) asFileReference parent parent / 'Tactics' / 'src'.
+					tactics exists ifTrue: [ ^ scheme , tactics fullName ] ] ].
+	^ 'github://Gabriel-Darbord/Tactics:main/src'
 ]

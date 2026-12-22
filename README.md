@@ -2,25 +2,18 @@
 
 Skirmish is a tactics arena game in Pharo. You build a team, write the AI of
 each fighter in Pharo, and pit your team against others. You can also play by
-hand, follow a short story, and solve puzzles.
+hand, follow a short story, and solve puzzles. It is built on
+[Tactics](https://github.com/Gabriel-Darbord/Tactics), a toolkit for such
+games.
 
 ## Install
 
-You need [Pharo 14](https://pharo.org/download). Skirmish is built on
-[Tactics](https://github.com/Gabriel-Darbord/Tactics): clone both, side by
-side.
-
-```
-git clone https://github.com/Gabriel-Darbord/Tactics.git
-git clone https://github.com/Gabriel-Darbord/Skirmish.git
-```
-
-In a Pharo Playground, with your own path:
+In a [Pharo 14](https://pharo.org/download) Playground:
 
 ```smalltalk
 Metacello new
 	baseline: 'Skirmish';
-	repository: 'tonel:///path/to/Skirmish/src';
+	repository: 'github://Gabriel-Darbord/Skirmish:main/src';
 	load.
 ```
 

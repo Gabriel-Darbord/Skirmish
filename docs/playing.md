@@ -40,7 +40,8 @@ New AIs go in the package `MyAIs`.
 
 ## Updating
 
-Pull both repositories, then load again as in the [README](../README.md).
+In Iceberg, Pharo's Git browser, pull Tactics, then Skirmish. The image takes the
+new code and keeps your AIs and teams.
 
 ## Loading less
 
@@ -50,6 +51,12 @@ The baseline has groups: `Core` is the engine, without a window or Bloc;
 ```smalltalk
 Metacello new
 	baseline: 'Skirmish';
-	repository: 'tonel:///path/to/Skirmish/src';
+	repository: 'github://Gabriel-Darbord/Skirmish:main/src';
 	load: 'Core'.
 ```
+
+## Changing the game
+
+Clone Skirmish and Tactics side by side, and load Skirmish from its checkout,
+with `repository: 'tonel:///path/to/Skirmish/src'`. It then takes the Tactics
+next to it instead of the one on GitHub, so that you can change both.
