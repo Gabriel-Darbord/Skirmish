@@ -1,5 +1,5 @@
 "
-I try plans on copies of the battle and play the one that leaves it best for my team. A plan is a cast, from where I stand, after a walk or after a leap. In a battle with aims, being nearer to one of my team's is worth HP too. When no plan helps, I take my place: where an aim sends me, on a beacon my team does not hold if I can reach one, else at the reach of my damaging spells from the nearest enemy, or near my allies if I heal.
+I try plans on copies of the battle and play the one that leaves it best for my team. A plan is a cast, from where I stand, after a walk or after a leap. In a battle with aims, being nearer to one of my team's is worth HP too. When no plan helps, I take my place: where an aim sends me, on a beacon my team does not hold if I can reach one, else at the reach of my damaging spells from the nearest enemy, or near my allies if I heal. A turn where I would do nothing, I walk toward the nearest enemy.
 
 In fog, I remember in lastSeen where I last saw each enemy. When I see none, I go where I last saw one, or I scout.
 
@@ -80,6 +80,22 @@ SkTacticianAI >> cellsWorthHitting: aSpell in: aBattle by: aFighter [
 			cells addIfNotPresent: each position.
 			aSpell area > 0 ifTrue: [ (aBattle terrain neighboursOf: each position) do: [ :cell | cells addIfNotPresent: cell ] ] ].
 	^ cells
+]
+
+{ #category : 'moving' }
+SkTacticianAI >> closeInAmong: someCells in: aTurn [
+	"I did nothing this turn, as when a tree hides an enemy I stand at reach of: walk toward it rather than wait. A fighter that heals stays by its allies."
+
+	| terrain enemy |
+	(aTurn isOver or: [ aTurn battle actionsThisTurn > 0 ]) ifTrue: [ ^ self ].
+	(aTurn allies isNotEmpty and: [ aTurn spells anySatisfy: [ :each | each isHealing ] ]) ifTrue: [ ^ self ].
+	terrain := aTurn battle terrain.
+	enemy := (aTurn current: (aTurn nearest: aTurn enemies)) position.
+	self
+		stand: 'stand'
+		among: someCells
+		in: aTurn
+		by: [ :cell | self stepsFrom: cell to: enemy on: terrain ]
 ]
 
 { #category : 'scoring' }
@@ -220,7 +236,7 @@ SkTacticianAI >> stepsFrom: aCell toNearestOf: someCells on: aTerrain [
 
 { #category : 'moving' }
 SkTacticianAI >> takePlaceIn: aTurn [
-	"With MP left, go toward the cells an aim asks me to reach. Else stay on a beacon my team does not hold, or end my turn on one I can reach. Else move to the cell nearest to where I would like to stand (see cellsAwayOf:in:), staying put on a tie. Never go onto a ground that would harm me, be it a beacon's. When I see no enemy, search. Note it on the board."
+	"With MP left, go toward the cells an aim asks me to reach. Else stay on a beacon my team does not hold, or end my turn on one I can reach. Else move to the cell nearest to where I would like to stand (see cellsAwayOf:in:), staying put on a tie. Never go onto a ground that would harm me, be it a beacon's. When I see no enemy, search. With nothing done, close in. Note it on the board."
 
 	| safe goals |
 	(aTurn isOver or: [ aTurn me mp = 0 ]) ifTrue: [ ^ self ].
@@ -245,7 +261,8 @@ SkTacticianAI >> takePlaceIn: aTurn [
 		stand: 'stand'
 		among: safe
 		in: aTurn
-		by: [ :cell | self cellsAwayOf: cell in: aTurn ]
+		by: [ :cell | self cellsAwayOf: cell in: aTurn ].
+	self closeInAmong: safe in: aTurn
 ]
 
 { #category : 'scoring' }

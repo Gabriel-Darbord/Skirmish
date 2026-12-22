@@ -42,6 +42,22 @@ SkTacticianTest >> testStatusesAddToAFightersWorthOrTakeFromIt [
 ]
 
 { #category : 'tests' }
+SkTacticianTest >> testTheTacticianClosesInOnAnEnemyItCannotSee [
+	"Ann stands at the reach of her spell, but a rock hides Bob."
+
+	| battle |
+	battle := SkBattle terrain: (SkTerrain rows: #( '00000' '00000' ) grounds: #( '..k..' '.....' )) fighters: {
+			          (self ann
+				           position: 1 @ 1;
+				           maxMp: 1;
+				           addSpell: self fireball;
+				           yourself).
+			          (self fighter: 'Bob' team: #blue at: 5 @ 1) }.
+	self play: battle.
+	self deny: (battle fighterNamed: 'Ann') position equals: 1 @ 1
+]
+
+{ #category : 'tests' }
 SkTacticianTest >> testTheTacticianDoesNotStandOnAGroundThatHarmsIt [
 	"Ann can strike only next to Bob. The lava is the nearest cell she can reach, and walks go round it, so she stays."
 

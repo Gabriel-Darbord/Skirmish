@@ -341,7 +341,7 @@ SkCastTest >> testCasterKilledByItsOwnSpellEndsItsTurn [
 	self
 		assert: (self linesOf: events)
 		equals:
-		#( 'Ann casts Blast at (1@1), facing south' 'Ann loses 10 HP, 0 left' 'Ann dies' 'Ann ends the turn' 'Round 1: Cat starts the turn with 6 AP and 3 MP' )
+		#( 'Ann casts Blast at (1@1), facing east' 'Ann loses 10 HP, 0 left' 'Ann dies' 'Ann ends the turn' 'Round 1: Cat starts the turn with 6 AP and 3 MP' )
 ]
 
 { #category : 'tests' }
@@ -662,6 +662,6 @@ SkCastTest >> testTheLastOfATeamKillingItselfLosesTheBattle [
 	events := battle apply: (SkCast fighter: 'Ann' spell: 'Blast' at: 1 @ 1).
 	self
 		assert: (self linesOf: events)
-		equals: #( 'Ann casts Blast at (1@1), facing south' 'Ann loses 10 HP, 0 left' 'Ann dies' 'Team blue wins in round 1' ).
+		equals: #( 'Ann casts Blast at (1@1), facing east' 'Ann loses 10 HP, 0 left' 'Ann dies' 'Team blue wins in round 1' ).
 	self assert: battle winner equals: #blue
 ]

@@ -1,7 +1,7 @@
 "
 I am a battle set up in advance, for one team to win: a challenge for the player's AIs, a puzzle, or a mission of the story.
 
-I hold a briefing, a map, a cast, which is each fighter with the AI that plays it unless told otherwise, the aims of the battle (SkAim) and the goals that judge it once over (SkGoal). My player's team is red.
+I hold a briefing, a map, a cast, which is each fighter with the AI that plays it unless told otherwise, the fighters that arrive later (arrivals:), the aims of the battle (SkAim) and the goals that judge it once over (SkGoal). My player's team is red.
 
 A subclass finds its scenarios by a pragma on its class side, whose name it gives (declaration) and whose argument is their order:
 
@@ -19,7 +19,8 @@ Class {
 		'briefing',
 		'goals',
 		'name',
-		'closing'
+		'closing',
+		'arrivalsBlock'
 	],
 	#category : 'Skirmish-Engine-Scenarios',
 	#package : 'Skirmish-Engine',
@@ -77,6 +78,13 @@ SkScenario >> aims: someAims [
 	aims := someAims asArray
 ]
 
+{ #category : 'initialization' }
+SkScenario >> arrivals: aBlock [
+	"The fighters that come during my battle: aBlock answers them as round -> (fighter -> AI class), new ones each time, as my cast (see SkArrival)."
+
+	arrivalsBlock := aBlock
+]
+
 { #category : 'accessing' }
 SkScenario >> briefing [
 
@@ -104,9 +112,9 @@ SkScenario >> closing: aString [
 
 { #category : 'accessing' }
 SkScenario >> fighters [
-	"The fighters of my team, as the battle starts."
+	"The fighters of my team, as the battle starts, then those still to come."
 
-	^ self newBattle fighters select: [ :each | each team = team ]
+	^ self newBattle allFighters select: [ :each | each team = team ]
 ]
 
 { #category : 'accessing' }
@@ -131,13 +139,15 @@ SkScenario >> name [
 SkScenario >> newBattle [
 	"My battle from its start, each fighter played by its AI of my cast."
 
-	| cast battle |
+	| cast late battle |
 	cast := castBlock value.
+	late := arrivalsBlock value.
 	battle := SkBattle
 		          terrain: terrainBlock value
 		          fighters: (cast collect: [ :each | each key ])
-		          aims: (aims collect: [ :each | each copy ]).
-	cast do: [ :each | battle control: each key name with: (TacAIController ai: each value) ].
+		          aims: (aims collect: [ :each | each copy ])
+	arrivals: (late collect: [ :each | SkArrival of: each value key inRound: each key ]).
+	cast , (late collect: [ :each | each value ]) do: [ :each | battle control: each key name with: (TacAIController ai: each value) ].
 	^ battle
 ]
 
@@ -147,7 +157,7 @@ SkScenario >> newBattleForAPerson [
 
 	| battle |
 	battle := self newBattle.
-	battle fighters select: [ :each | each team = team ] thenDo: [ :each | battle control: each name with: TacHumanController new ].
+	battle allFighters select: [ :each | each team = team ] thenDo: [ :each | battle control: each name with: TacHumanController new ].
 	^ battle
 ]
 
@@ -157,7 +167,7 @@ SkScenario >> newBattleWith: aDictionary [
 
 	| battle |
 	battle := self newBattle.
-	battle fighters
+	battle allFighters
 		select: [ :each | each team = team ]
 		thenDo: [ :each | aDictionary at: each name ifPresent: [ :controller | battle control: each name with: controller ] ].
 	^ battle
@@ -193,7 +203,7 @@ SkScenario >> replayWithAIs: aDictionary of: aRecord [
 	^ TacReplay record: aRecord starting: [ :controlling |
 			  | battle |
 			  battle := self newBattleWithAIs: aDictionary.
-			  battle fighters do: [ :each | battle control: each name with: (controlling value: (battle controllerOf: each)) ].
+			  battle allFighters do: [ :each | battle control: each name with: (controlling value: (battle controllerOf: each)) ].
 			  battle ]
 ]
 
@@ -215,6 +225,7 @@ SkScenario >> setName: aString terrain: aTerrainBlock cast: aCastBlock [
 	team := #red.
 	terrainBlock := aTerrainBlock.
 	castBlock := aCastBlock.
+	arrivalsBlock := [ #(  ) ].
 	briefing := ''.
 	closing := ''.
 	aims := #(  ).
@@ -226,7 +237,7 @@ SkScenario >> startingAIs [
 	"The AI class each fighter of my team starts with, by fighter name."
 
 	^ Dictionary newFrom:
-		  (castBlock value select: [ :each | each key team = team ] thenCollect: [ :each | each key name -> each value ])
+		  (castBlock value , (arrivalsBlock value collect: [ :each | each value ]) select: [ :each | each key team = team ] thenCollect: [ :each | each key name -> each value ])
 ]
 
 { #category : 'accessing' }

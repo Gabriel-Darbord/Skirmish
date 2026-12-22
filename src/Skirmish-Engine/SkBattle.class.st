@@ -5,7 +5,7 @@ apply: is the only way to change me. It checks the action, applies it and answer
 
 Outside apply:, I am read-only, and so are my fighters, their spells and positions, my terrain and my events: code that tries to change them gets a ModificationForbidden.
 
-The turn order sorts the fighters by initiative, highest first, and stays the same for the whole fight. When its turn starts, a fighter gets all its AP and MP back. A turn ends with SkEndTurn, or by itself after 20 actions. A team with no fighter alive loses. I may also have aims (SkAim), which end me when they are met: a fighter falls, reaches a place, or a round ends. From round 12 on, later on a large map, fighters tire: each loses more HP every round, so no fight lasts for ever.
+The turn order sorts the fighters by initiative, highest first, and changes only when fighters arrive. When its turn starts, a fighter gets all its AP and MP back. A turn ends with SkEndTurn, or by itself after 20 actions. A team with no fighter alive loses. Fighters may join me later (SkArrival): they come as their round starts, and a team is not beaten while one is still to come. I may also have aims (SkAim), which end me when they are met: a fighter falls, reaches a place, or a round ends. From round 12 on, later on a large map, fighters tire: each loses more HP every round, so no fight lasts for ever.
 
 A spell with an area hits every living fighter in it, in turn order (`fightersHitBy:at:`). I look for a winner once all are hit: a blast that leaves nobody alive is a draw. A spell may push or pull the fighter it hits, or make its caster leap. A cliff, 2 height levels or more, stops a push as a wall does; pushed off one, a fighter falls, and it hurts. A leap climbs 2 levels at most.
 
@@ -28,7 +28,8 @@ Class {
 		'points',
 		'teams',
 		'unseenTeams',
-		'aims'
+		'aims',
+		'arrivals'
 	],
 	#category : 'Skirmish-Engine-Battle',
 	#package : 'Skirmish-Engine',
@@ -195,7 +196,22 @@ SkBattle class >> terrain: aTerrain fighters: aCollection [
 SkBattle class >> terrain: aTerrain fighters: aCollection aims: someAims [
 	"As terrain:fighters:, with other ways to win: someAims, SkAims."
 
-	^ self new setTerrain: aTerrain fighters: aCollection aims: someAims
+	^ self
+		  terrain: aTerrain
+		  fighters: aCollection
+		  aims: someAims
+		  arrivals: #(  )
+]
+
+{ #category : 'instance creation' }
+SkBattle class >> terrain: aTerrain fighters: aCollection aims: someAims arrivals: someArrivals [
+	"As terrain:fighters:aims:, with fighters who join later: someArrivals, SkArrivals."
+
+	^ self new
+		  setTerrain: aTerrain
+		  fighters: aCollection
+		  aims: someAims
+		  arrivals: someArrivals
 ]
 
 { #category : 'applying' }
@@ -261,6 +277,13 @@ SkBattle >> aims [
 	"The ways to win besides being the last team standing."
 
 	^ aims
+]
+
+{ #category : 'accessing' }
+SkBattle >> allFighters [
+	"The fighters on the board, dead ones included, then those still to come."
+
+	^ fighters , (arrivals collect: [ :each | each fighter ])
 ]
 
 { #category : 'accessing' }
@@ -333,6 +356,13 @@ SkBattle >> applyMove: aMove [
 	self afterActionOf: fighter
 ]
 
+{ #category : 'accessing' }
+SkBattle >> arrivals [
+	"The fighters still to come (see SkArrival), in the order they were given."
+
+	^ arrivals
+]
+
 { #category : 'beacons' }
 SkBattle >> beacons [
 	"The cells of the beacons, in the order the map gives them."
@@ -344,6 +374,36 @@ SkBattle >> beacons [
 SkBattle >> blocksSightAt: aCell [
 
 	^ ((self groundAt: aCell) ifNil: [ ^ false ]) blocksSight
+]
+
+{ #category : 'applying' }
+SkBattle >> bring: anArrival to: aCell [
+	"The fighter of anArrival joins the battle on aCell, facing its enemies, and takes its place in the turn order."
+
+	| fighter |
+	fighter := anArrival fighter.
+	fighter placeAt: aCell.
+	arrivals := arrivals copyWithout: anArrival.
+	fighters := fighters copyWith: fighter.
+	turnOrder := self initiativeOrder.
+	self faceEnemies: fighter.
+	{
+		arrivals.
+		fighters.
+		turnOrder } do: [ :each | each beReadOnlyObject ].
+	self record: (SkArrived fighter: fighter cell: aCell)
+]
+
+{ #category : 'applying' }
+SkBattle >> bringArrivals [
+	"A round starts: bring the fighters due in it, and the next ones of a team with nobody left on the board. One that finds no free cell comes a round later."
+
+	self dueArrivals do: [ :each |
+			self
+				nearestFreeCellTo: each cell
+				for: each team
+				ifFound: [ :cell | self bring: each to: cell ]
+				ifNone: [ ] ]
 ]
 
 { #category : 'testing' }
@@ -469,15 +529,22 @@ SkBattle >> checkMove: aMove [
 
 { #category : 'initialization' }
 SkBattle >> checkStart [
+	"Those still to come are checked too: they need a cell of their own only once they come."
 
+	| all |
+	all := self allFighters.
 	(fighters collect: [ :each | each team ] as: Set) size = 2 ifFalse: [ self error: 'A battle needs two teams' ].
-	(fighters collect: [ :each | each name ] as: Set) size = fighters size ifFalse: [ self error: 'Two fighters have the same name' ].
+	(all collect: [ :each | each name ] as: Set) size = all size ifFalse: [ self error: 'Two fighters have the same name' ].
 	(fighters collect: [ :each | each position ] as: Set) size = fighters size ifFalse: [
 		self error: 'Two fighters stand on the same cell' ].
-	fighters do: [ :each |
+	all do: [ :each |
 			each isReadOnlyObject ifTrue: [ self error: ('{1} is already in a battle' format: { each name }) ].
 			each isAlive ifFalse: [ self error: ('{1} has no HP' format: { each name }) ].
-			(terrain isWalkable: each position) ifFalse: [ self error: ('{1} stands outside the map or on water' format: { each name }) ] ]
+			(terrain isWalkable: each position) ifFalse: [ self error: ('{1} stands outside the map or on water' format: { each name }) ] ].
+	arrivals do: [ :each |
+			each round > 1 ifFalse: [ self error: ('{1} arrives in round 2 or later' format: { each fighter name }) ].
+			(fighters anySatisfy: [ :one | one team = each team ]) ifFalse: [
+				self error: ('{1} arrives for a team that does not fight' format: { each fighter name }) ] ]
 ]
 
 { #category : 'checking' }
@@ -493,11 +560,12 @@ SkBattle >> checkTurnOf: aName [
 
 { #category : 'private' }
 SkBattle >> checkVictory [
-	"End the battle when a single team is left, or nobody, or when an aim is met. A team whose living fighters this copy leaves out is still there: an AI in fog wins nothing by losing sight of its enemies."
+	"End the battle when a single team is left, or nobody, or when an aim is met. A team is left while one of its fighters lives or is still to come. A team whose living fighters this copy leaves out is still there: an AI in fog wins nothing by losing sight of its enemies."
 
 	| left met |
 	left := self livingFighters collect: [ :each | each team ] as: Set.
 	left addAll: unseenTeams.
+	arrivals do: [ :each | left add: each team ].
 	left ifEmpty: [ ^ self endWith: (SkBattleEnded drawInRound: round) ].
 	met := aims select: [ :each | (left includes: each team) and: [ each isMetIn: self ] ].
 	left size = 1 ifTrue: [ met ifEmpty: [ ^ self endWith: (SkBattleEnded winner: left anyOne round: round) ] ].
@@ -513,14 +581,14 @@ SkBattle >> copyForAIOf: aName [
 
 { #category : 'sight' }
 SkBattle >> copySeenBy: aTeam [
-	"A copy of me as aTeam sees it: all of me without fog. In fog, the living enemies it does not see are left out."
+	"A copy of me as aTeam sees it: all of me without fog. In fog, the living enemies it does not see are left out, and those still to come."
 
 	| seen |
 	terrain hasFog ifFalse: [ ^ self copy ].
 	seen := self cellsSeenBy: aTeam.
 	^ self shallowCopy postCopyLeavingOut: (self livingFighters
 			   select: [ :each | each team ~= aTeam and: [ (seen includes: each position) not ] ]
-			   thenCollect: [ :each | each name ])
+			   thenCollect: [ :each | each name ]) arrivalsOf: { aTeam }
 ]
 
 { #category : 'private' }
@@ -605,6 +673,16 @@ SkBattle >> destinationsOf: aFighter [
 	destinations := OrderedCollection new.
 	terrain cellsDo: [ :cell | (reached includes: cell) ifTrue: [ destinations add: cell ] ].
 	^ destinations
+]
+
+{ #category : 'private' }
+SkBattle >> dueArrivals [
+	"Those of this round or of one before, and the next round's worth of a team with nobody left on the board."
+
+	^ arrivals select: [ :each |
+			  each round <= round or: [
+					  (self livingFighters noneSatisfy: [ :one | one team = each team ]) and: [
+						  arrivals allSatisfy: [ :other | other team ~= each team or: [ other round >= each round ] ] ] ] ]
 ]
 
 { #category : 'applying' }
@@ -729,6 +807,19 @@ SkBattle >> exhaustionOf: aFighter inRound: aNumber [
 	^ (aFighter maxHp * (aNumber - self firstRoundOfExhaustion + 1 max: 0) / 20) ceiling
 ]
 
+{ #category : 'initialization' }
+SkBattle >> faceEnemies: aFighter [
+	"Turn aFighter toward the nearest enemy, unless it was told where to look."
+
+	| enemies |
+	aFighter facing ifNotNil: [ ^ self ].
+	enemies := fighters select: [ :each | each isAlive and: [ each isEnemyOf: aFighter ] ].
+	aFighter facing: (enemies ifEmpty: [ #south ] ifNotEmpty: [
+				 | nearest |
+				 nearest := enemies detectMin: [ :each | terrain distanceFrom: aFighter position to: each position ].
+				 SkTerrain facingFrom: aFighter position toward: nearest position ifSame: [ #south ] ])
+]
+
 { #category : 'applying' }
 SkBattle >> fell: aFighter by: aNumber [
 	"aFighter fell aNumber levels: it hurts, then the ground at the foot acts on it."
@@ -823,7 +914,7 @@ SkBattle >> hasLineOfSightFrom: aCell to: anotherCell [
 
 { #category : 'comparing' }
 SkBattle >> hasTheStateOf: aBattle [
-	"Whether aBattle stands at the same point of the same fight as I do: the same round, turn, count of actions and end, the same grounds laid, beacons held and points, the same teams out of sight, and its fighters in the same state as mine. Logs and controllers may differ."
+	"Whether aBattle stands at the same point of the same fight as I do: the same round, turn, count of actions and end, the same grounds laid, beacons held and points, the same teams out of sight, as many fighters still to come, and its fighters in the same state as mine. Logs and controllers may differ."
 
 	^ round = aBattle round and: [
 			  isOver = aBattle isOver and: [
@@ -832,9 +923,9 @@ SkBattle >> hasTheStateOf: aBattle [
 									  self marks = aBattle marks and: [
 											  (self beacons allSatisfy: [ :each | (self holderOfBeaconAt: each) = (aBattle holderOfBeaconAt: each) ]) and: [
 													  (self teams allSatisfy: [ :each | (self pointsOf: each) = (aBattle pointsOf: each) ]) and: [
-															  unseenTeams = aBattle unseenTeams and: [
+															  unseenTeams = aBattle unseenTeams and: [ arrivals size = aBattle arrivals size and: [
 																	  fighters size = aBattle fighters size and: [
-																		  (1 to: fighters size) allSatisfy: [ :index | (fighters at: index) hasTheStateOf: (aBattle fighters at: index) ] ] ] ] ] ] ] ] ] ]
+																		  (1 to: fighters size) allSatisfy: [ :index | (fighters at: index) hasTheStateOf: (aBattle fighters at: index) ] ] ] ] ] ] ] ] ] ] ]
 ]
 
 { #category : 'applying' }
@@ -994,13 +1085,16 @@ SkBattle >> livingFighters [
 SkBattle >> lockedObjects [
 	"What only apply: may change."
 
+	| all |
+	all := self allFighters.
 	^ super lockedObjects
 		  add: marks;
 		  add: beaconHolders;
 		  add: points;
-		  addAll: fighters;
-		  addAll: (fighters collect: [ :each | each spells ]);
-		  addAll: (fighters collect: [ :each | each position ]);
+		  addAll: arrivals;
+		  addAll: all;
+		  addAll: (all collect: [ :each | each spells ]);
+		  addAll: (all collect: [ :each | each position ]);
 		  yourself
 ]
 
@@ -1052,6 +1146,16 @@ SkBattle >> move: aFighter with: aSpell from: aCell [
 	aSpell isPushing ifTrue: [ self crash: aFighter by: left ]
 ]
 
+{ #category : 'paths' }
+SkBattle >> nearestFreeCellTo: aCell for: aTeam ifFound: foundBlock ifNone: noneBlock [
+	"The free cell nearest to aCell along the grid, aCell first, that harms nobody of aTeam. Ties go to the first in reading order."
+
+	| free |
+	free := OrderedCollection new.
+	terrain cellsDo: [ :each | ((self canLandOn: each) and: [ (self isHarmful: each for: aTeam) not ]) ifTrue: [ free add: each ] ].
+	^ free ifEmpty: noneBlock ifNotEmpty: [ foundBlock value: (free detectMin: [ :each | terrain distanceFrom: aCell to: each ]) ]
+]
+
 { #category : 'AI hooks' }
 SkBattle >> noteOf: aName at: aCell text: aString [
 	"A note on a cell of the board, from the AI of the fighter named aName."
@@ -1061,13 +1165,14 @@ SkBattle >> noteOf: aName at: aCell text: aString [
 
 { #category : 'private' }
 SkBattle >> passTurn [
-	"Give the turn to the next living fighter. Past the last fighter of the order, a new round starts, and the grounds spells laid last one round less."
+	"Give the turn to the next living fighter. Past the last fighter of the order, a new round starts: the grounds spells laid last one round less, and the fighters due in it arrive."
 
 	[
 		turnIndex := turnIndex \\ turnOrder size + 1.
 		turnIndex = 1 ifTrue: [
 				round := round + 1.
-				self countDownMarks ].
+				self countDownMarks.
+				self bringArrivals ].
 		self currentFighter isAlive ] whileFalse.
 	self startTurn
 ]
@@ -1149,29 +1254,32 @@ SkBattle >> pointsOf: aTeam [
 SkBattle >> postCopy [
 	"A copy is the battle as it is now, for an AI to read and to try actions on. It shares nothing that changes with me. Every fighter in it plays as a person, so that its play runs no AI, and its log starts empty."
 
-	self postCopyLeavingOut: #(  )
+	self postCopyLeavingOut: #(  ) arrivalsOf: teams
 ]
 
 { #category : 'copying' }
-SkBattle >> postCopyLeavingOut: someNames [
-	"Be a copy of the battle I was copied from, without the fighters named in someNames. Their teams are still there while they live (see unseenTeams). When the current fighter is one of them, the turn is that of the next fighter in the copy, in turn order."
+SkBattle >> postCopyLeavingOut: someNames arrivalsOf: someTeams [
+	"Be a copy of the battle I was copied from, without the fighters named in someNames, and with the arrivals of someTeams only. The teams of those left out are still there while they live or are still to come (see unseenTeams). When the current fighter is one of them, the turn is that of the next fighter in the copy, in turn order."
 
-	| kept current copies left |
+	| kept current copies left late |
 	super postCopy.
 	kept := [ :each | (someNames includes: each name) not ].
 	current := ((0 to: turnOrder size - 1) collect: [ :step | turnOrder at: turnIndex - 1 + step \\ turnOrder size + 1 ]) detect:
 		           kept.
 	left := fighters reject: kept.
+	late := (arrivals reject: [ :each | someTeams includes: each team ]) collect: [ :each | each team ].
 	unseenTeams := teams select: [ :team |
-		               (unseenTeams includes: team) or: [ left anySatisfy: [ :each | each team = team and: [ each isAlive ] ] ] ].
+		               (unseenTeams includes: team) or: [ (late includes: team) or: [ left anySatisfy: [ :each | each team = team and: [ each isAlive ] ] ] ] ].
 	copies := fighters select: kept thenCollect: [ :each | each copy ].
 	fighters := copies.
 	turnOrder := turnOrder select: kept thenCollect: [ :each | copies detect: [ :copy | copy name = each name ] ].
 	turnIndex := turnOrder findFirst: [ :each | each name = current name ].
+	arrivals := arrivals select: [ :each | someTeams includes: each team ] thenCollect: [ :each | each copy ].
 	marks := marks copy.
 	beaconHolders := beaconHolders copy.
 	points := points copy.
 	fighters beReadOnlyObject.
+	arrivals beReadOnlyObject.
 	turnOrder beReadOnlyObject.
 	unseenTeams beReadOnlyObject.
 	self lock
@@ -1247,28 +1355,31 @@ SkBattle >> scoreBeacons [
 ]
 
 { #category : 'initialization' }
-SkBattle >> setTerrain: aTerrain fighters: aCollection aims: someAims [
+SkBattle >> setTerrain: aTerrain fighters: aCollection aims: someAims arrivals: someArrivals [
 	"Names find fighters and their controllers, and the copies an AI gets share them: they never change, and neither do my aims. Nobody holds a beacon yet, and no team has points. I leave out no fighter: a copy may (see postCopyLeavingOut:)."
 
 	terrain := aTerrain.
 	fighters := aCollection asArray.
 	aims := someAims asArray.
+	arrivals := someArrivals asArray.
 	self checkStart.
 	teams := (fighters collect: [ :each | each team ] as: OrderedCollection) removeDuplicates asArray.
 	unseenTeams := #(  ).
 	turnOrder := self initiativeOrder.
 	aims do: [ :each | each checkIn: self ].
-	self setUpLogAndControllersOf: (fighters collect: [ :each | each name ]).
+	self setUpLogAndControllersOf: (self allFighters collect: [ :each | each name ]).
 	marks := OrderedCollection new.
 	beaconHolders := Array new: terrain beacons size.
 	points := Array new: teams size withAll: 0.
 	isOver := false.
 	round := 1.
 	turnIndex := 1.
+	fighters do: [ :each | self faceEnemies: each ].
 	self startTurn.
 	terrain beReadOnly.
 	fighters beReadOnlyObject.
-	fighters do: [ :each | each name beReadOnlyObject ].
+	arrivals beReadOnlyObject.
+	self allFighters do: [ :each | each name beReadOnlyObject ].
 	turnOrder beReadOnlyObject.
 	teams beReadOnlyObject.
 	aims beReadOnlyObject.

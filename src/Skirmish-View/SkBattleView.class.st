@@ -7,7 +7,7 @@ In a battle with aims, the panel says what the side shown must do (orderLines).
 
 When the battle waits for a person, and all is played back, the board outlines the current fighter and tints the cells where a click acts. A click walks there, or casts the spell chosen with a button or a key, which puts the spell away. A right click or Escape puts it away without casting. Before the click, the board shows what it would do (SkBoardElement>>showAim). The battle judges every action, and I show the reason of a rejected one until the next.
 
-R, or the button over the board, turns it a quarter turn, at once or when the slide under way ends.
+The buttons over the board (SkBoardToolbar), or the arrows, T and N, turn it, show it from above, and show the names or not, at once or when the slide under way ends.
 
 Pointing at a fighter, on the board or in the turn order, shows its SkFighterCard, whoever plays.
 
@@ -43,7 +43,8 @@ Class {
 		'timeline',
 		'card',
 		'playing',
-		'rotationsDue'
+		'changesDue',
+		'toolbar'
 	],
 	#category : 'Skirmish-View',
 	#package : 'Skirmish-View'
@@ -131,6 +132,22 @@ SkBattleView >> card [
 ]
 
 { #category : 'actions' }
+SkBattleView >> changeBoard: aBlock [
+	"aBlock turns the board, or shows it another way: at once, or at the end of the slide or of the glow under way, which knows the cells as they are now."
+
+	changesDue add: aBlock.
+	self changeBoardAsAsked
+]
+
+{ #category : 'playing' }
+SkBattleView >> changeBoardAsAsked [
+	"Make the changes to the board asked for while a fighter slid."
+
+	isSliding ifTrue: [ ^ self ].
+	[ changesDue isEmpty ] whileFalse: [ changesDue removeFirst value ]
+]
+
+{ #category : 'actions' }
 SkBattleView >> chooseSpell: aNameOrNil [
 	"The person chose to cast the spell named aNameOrNil, or to walk when it is nil. The board tints where a click may act. What was rejected before no longer matters."
 
@@ -198,6 +215,14 @@ SkBattleView >> endTurn [
 	self isWaitingForPerson ifFalse: [ ^ self ].
 	self forgetNotes.
 	self act: (SkEndTurn fighter: battle currentFighter name)
+]
+
+{ #category : 'playing' }
+SkBattleView >> face: aName to: aDirection [
+	"The fighter named aName turns toward aDirection."
+
+	board map face: aName to: aDirection.
+	board showFacingOf: aName
 ]
 
 { #category : 'effects' }
@@ -284,7 +309,7 @@ SkBattleView >> initialize [
 	endOffers := OrderedCollection new.
 	endNotes := [ :aBattle | #(  ) ].
 	prologue := #(  ).
-	rotationsDue := 0.
+	changesDue := OrderedCollection new.
 	isPlaying := false.
 	isSliding := false.
 	isTurnDue := false.
@@ -313,7 +338,7 @@ SkBattleView >> keysLine [
 
 	| size keys |
 	size := battle currentFighter spells size.
-	keys := 'Return: end turn, R: rotate'.
+	keys := 'Return: end turn'.
 	size = 0 ifTrue: [ ^ keys ].
 	size = 1 ifTrue: [ ^ '1: spell, ' , keys ].
 	^ '1-{1}: spells, {2}' format: {
@@ -506,7 +531,7 @@ SkBattleView >> playPending [
 	isPlaying ifTrue: [ ^ self ].
 	isPlaying := true.
 	[
-		self rotateAsAsked.
+		self changeBoardAsAsked.
 		[ isSliding not and: [ pending isNotEmpty ] ] whileTrue: [ self play: pending removeFirst ].
 		isSliding ifFalse: [
 				self drawBoard.
@@ -566,12 +591,17 @@ SkBattleView >> pointsLines [
 
 { #category : 'actions' }
 SkBattleView >> press: aKeyEvent [
-	"R rotates the board, whoever plays. The digits choose a spell, Escape puts it away, and Return ends the turn. A key held down counts once."
+	"The arrows turn the board, T shows it from above and N shows the names, whoever plays. The digits choose a spell, Escape puts it away, and Return ends the turn. A key held down counts once."
 
 	| key spells digit |
 	aKeyEvent isRepeated ifTrue: [ ^ self ].
 	key := aKeyEvent key.
-	key = KeyboardKey R ifTrue: [ ^ self rotateBoard ].
+	key = KeyboardKey left ifTrue: [ ^ toolbar turnLeft ].
+	({
+		 KeyboardKey right.
+		 KeyboardKey R } includes: key) ifTrue: [ ^ toolbar turnRight ].
+	key = KeyboardKey T ifTrue: [ ^ toolbar toggleViewFromAbove ].
+	key = KeyboardKey N ifTrue: [ ^ toolbar toggleNames ].
 	self isWaitingForPerson ifFalse: [ ^ self ].
 	key = KeyboardKey escape ifTrue: [ ^ self chooseSpell: nil ].
 	({
@@ -647,23 +677,6 @@ SkBattleView >> rightClickCell: aCellOrNil [
 	aCellOrNil ifNotNil: [ self clickCell: aCellOrNil ]
 ]
 
-{ #category : 'playing' }
-SkBattleView >> rotateAsAsked [
-	"Give the board the quarter turns asked for while a fighter slid."
-
-	(isSliding or: [ rotationsDue = 0 ]) ifTrue: [ ^ self ].
-	rotationsDue timesRepeat: [ board rotateIn: viewport ].
-	rotationsDue := 0
-]
-
-{ #category : 'actions' }
-SkBattleView >> rotateBoard [
-	"Turn the board a quarter turn, at once, or at the end of the slide or of the glow under way, which knows the cells as they are now."
-
-	rotationsDue := rotationsDue + 1.
-	self rotateAsAsked
-]
-
 { #category : 'initialization' }
 SkBattleView >> setBattle: aBattle [
 	"Show aBattle as it is now. Nothing is played back yet: see start."
@@ -674,7 +687,9 @@ SkBattleView >> setBattle: aBattle [
 		         whenSecondaryClickDo: [ :cellOrNil | self rightClickCell: cellOrNil ];
 		         whenCellHoveredDo: [ :cellOrNil | self pointAtCell: cellOrNil ];
 		         yourself.
-	viewport := board newViewportRotatedBy: [ self rotateBoard ].
+	viewport := board newViewport.
+	toolbar := SkBoardToolbar board: board in: viewport changingBy: [ :change | self changeBoard: change ].
+	viewport addChild: toolbar.
 	timeline := SkTimeline new
 		            whenPointedDo: [ :aNameOrNil | self pointAtFighter: aNameOrNil ];
 		            whenClickedDo: [ :aName | self clickFighter: aName ];
@@ -684,6 +699,22 @@ SkBattleView >> setBattle: aBattle [
 			self newBoardColumn.
 			panel }.
 	self showBattleAsItIs
+]
+
+{ #category : 'playing' }
+SkBattleView >> showArrival: anArrived [
+	"The fighter joins the board, on a cell that glows in the colour of its team. The events after it wait for the glow's end."
+
+	| map |
+	map := board map.
+	map arrive: anArrived.
+	board redrawKeepingSelection.
+	self refreshTimeline.
+	(board isAnimated and: [ anArrived isShownOn: map ]) ifFalse: [ ^ self ].
+	isSliding := true.
+	board glow: { (map boardCellOf: anArrived cell) } color: (map colorOfTeam: anArrived fighter team) then: [
+			isSliding := false.
+			self playPending ]
 ]
 
 { #category : 'playing' }
@@ -834,6 +865,7 @@ SkBattleView >> showSpellCast: aCast [
 
 	| spell cells |
 	self drawBoard.
+	self face: aCast fighter name to: aCast facing.
 	board isAnimated ifFalse: [ ^ self ].
 	(aCast isShownOn: board map) ifFalse: [ ^ self ].
 	spell := aCast fighter spellNamed: aCast spellName ifNone: [ ^ self ].
@@ -883,6 +915,7 @@ SkBattleView >> showStep: aMoved [
 	self drawBoard.
 	entity := board map entityNamed: aMoved fighter name.
 	cell := board map boardCellOf: aMoved to.
+	self face: aMoved fighter name to: aMoved facing.
 	(board isDrawing: entity) ifFalse: [
 			entity position: cell.
 			^ isBoardStale := true ].
@@ -950,20 +983,26 @@ SkBattleView >> toggleSpell: aName [
 	self chooseSpell: (self chosenSpell = aName ifFalse: [ aName ])
 ]
 
+{ #category : 'accessing' }
+SkBattleView >> toolbar [
+
+	^ toolbar
+]
+
 { #category : 'panel' }
 SkBattleView >> turnLinesOf: aName round: aNumber ap: anAp mp: anMp [
-	"The lines of the status that tell whose turn it is, the points on a map with beacons, and the orders in a battle with aims. The AP and MP of a fighter the side shown does not see stay out: they would tell its statuses."
+	"The lines of the status that tell whose turn it is, the points on a map with beacons, the orders in a battle with aims, and who arrives. The AP and MP of a fighter the side shown does not see stay out: they would tell its statuses."
 
 	| round |
 	round := 'Round {1}: {2}''s turn' format: {
 			         aNumber.
 			         aName }.
-	(board map showsFighterNamed: aName) ifFalse: [ ^ { round } , self pointsLines , self orderLines ].
+	(board map showsFighterNamed: aName) ifFalse: [ ^ { round } , self pointsLines , self orderLines , board map arrivalLines ].
 	^ {
 		  round.
 		  ('{1} AP, {2} MP' format: {
 				   anAp.
-				   anMp }) } , self pointsLines , self orderLines
+				   anMp }) } , self pointsLines , self orderLines , board map arrivalLines
 ]
 
 { #category : 'accessing' }

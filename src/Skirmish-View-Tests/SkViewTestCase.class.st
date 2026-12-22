@@ -12,7 +12,8 @@ Class {
 	#superclass : 'BlSpaceTestCase',
 	#instVars : [
 		'battle',
-		'progress'
+		'progress',
+		'settings'
 	],
 	#category : 'Skirmish-View-Tests',
 	#package : 'Skirmish-View-Tests'
@@ -26,14 +27,17 @@ SkViewTestCase class >> isAbstract [
 
 { #category : 'asserting' }
 SkViewTestCase >> assertBoardShowsBattleOf: aView [
-	"The board after playing back must equal a board built anew from the battle, in its model and in the badges it draws: the same fighters, statuses and grounds."
+	"The board after playing back must equal a board built anew from the battle, in its model and in the badges it draws: the same fighters, statuses, facings and grounds, and the same fighters to come."
 
 	| fresh shown |
 	fresh := SkBoardMap battle: aView battle.
 	shown := aView board map.
 	self assert: (self entitiesOf: shown) equals: (self entitiesOf: fresh).
 	self assert: (self badgesDrawnOn: aView board) equals: (fresh entities collect: [ :each | each badgeText ] as: Array) sort.
-	shown entities do: [ :each | self assert: (shown statusesOf: each name) equals: (fresh statusesOf: each name) ].
+	shown entities do: [ :each |
+			self assert: (shown statusesOf: each name) equals: (fresh statusesOf: each name).
+			self assert: (shown facingOf: each name) equals: (fresh facingOf: each name) ].
+	self assert: shown arrivalLines asArray equals: fresh arrivalLines asArray.
 	shown cellsDo: [ :cell | self assert: (self groundOf: cell on: shown) equals: (self groundOf: cell on: fresh) ]
 ]
 
@@ -264,11 +268,13 @@ SkViewTestCase >> ringsOn: aBoard [
 
 { #category : 'running' }
 SkViewTestCase >> setUp [
-	"The player's progress is put aside: a test starts from none, and leaves the player's as it was."
+	"The player's progress and settings are put aside: a test starts from none, and leaves the player's as they were."
 
 	super setUp.
 	progress := SkProgress default.
 	SkProgress default: SkProgress new.
+	settings := SkBoardSettings default.
+	SkBoardSettings default: SkBoardSettings new.
 	battle := self duel
 ]
 
@@ -287,6 +293,7 @@ SkViewTestCase >> strike [
 SkViewTestCase >> tearDown [
 
 	SkProgress default: progress.
+	SkBoardSettings default: settings.
 	super tearDown
 ]
 

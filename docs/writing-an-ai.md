@@ -23,7 +23,7 @@ change applies at the next fight.
 `aTurn` is an `SkTurn`; its class comment lists every message.
 
 - **Look:** `me`, `enemies`, `allies`, `nearest:`, `weakest:`, `distanceTo:`,
-  `spells`, `canCast:on:`, `destinations`, `beacons`, `aims`.
+  `spells`, `canCast:on:`, `destinations`, `beacons`, `aims`, `arrivals`.
 - **Act:** `moveTo:`, `moveToward:`, `moveAwayFrom:`, `cast:on:`, `cast:at:`,
   `endTurn`.
 - **Plan:** `actionToCast:at:` and `actionToMoveTo:` make actions without

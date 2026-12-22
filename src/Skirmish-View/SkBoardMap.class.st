@@ -5,7 +5,7 @@ The engine counts cells from 1@1, IsoTiles from 0@0. A person may also turn the 
 
 I hold the action the person chose: a move, or the spell named by `chosenSpell`. `actionOf:at:` makes it for a clicked cell. When IsoMapElement asks `pathsFor:` where a unit may go, I ask the battle whether that action is legal at each cell, and the board tints those cells. The rules stay in the engine.
 
-I also hold who holds each beacon and the points of each team, and the cells a team must reach.
+I also hold who holds each beacon and the points of each team, the cells a team must reach, where each fighter looks, and who is still to come.
 
 On a map with fog, my `viewer` is the team whose sight I show, or nil to show all. I work out the cells it sees from where its fighters stand on me, so that they follow the playback, not the battle. I leave out of my entities to draw the enemies it does not see, and I judge the person's actions on the battle as it sees it (`seenBattle`), so that the tints tell nothing of them.
 
@@ -28,7 +28,9 @@ Class {
 		'seenCells',
 		'seenBattle',
 		'hps',
-		'rotation'
+		'rotation',
+		'arrivals',
+		'facings'
 	],
 	#category : 'Skirmish-View',
 	#package : 'Skirmish-View'
@@ -85,10 +87,66 @@ SkBoardMap >> actionOf: aFighter at: aCell [
 		  ifNotNil: [ :spell | SkCast fighter: aFighter name spell: spell at: aCell ]
 ]
 
+{ #category : 'adding' }
+SkBoardMap >> addFighter: aFighter at: aCell facing: aDirection hp: aNumber [
+	"Add an entity for aFighter on the battle cell aCell, in its team's colour, with its HP and the kinds of its statuses. The playback says where it stands, since the battle may be ahead."
+
+	statuses at: aFighter name put: (aFighter statuses collect: [ :status | status kind ]).
+	facings at: aFighter name put: aDirection.
+	self addEntity: ((self entityFor: aFighter color: (teamColors at: aFighter team))
+			 position: (self boardCellOf: aCell);
+			 yourself).
+	self showHp: aNumber of: aFighter name
+]
+
+{ #category : 'arrivals' }
+SkBoardMap >> arrivalAt: aCell ifFound: foundBlock ifNone: noneBlock [
+	"Evaluate foundBlock with the next SkArrival on aCell, a cell of my grid."
+
+	| cell |
+	cell := self battleCellOf: aCell.
+	^ (self arrivals select: [ :each | each cell = cell ])
+		  ifEmpty: noneBlock
+		  ifNotEmpty: [ :found | foundBlock value: (found detectMin: [ :each | each round ]) ]
+]
+
+{ #category : 'arrivals' }
+SkBoardMap >> arrivalLines [
+	"Who comes, a line for each round."
+
+	^ (self arrivals collect: [ :each | each round ] as: Set) asSortedCollection collect: [ :round |
+			  'Round {1}: {2} arriving' format: {
+					  round.
+					  (', ' join: (self arrivals select: [ :each | each round = round ] thenCollect: [ :each | each fighter name ])) } ]
+]
+
+{ #category : 'arrivals' }
+SkBoardMap >> arrivals [
+	"Who is still to come, as far as my viewer knows: in fog, only its own."
+
+	self isFogged ifFalse: [ ^ arrivals ].
+	^ arrivals select: [ :each | each team = viewer ]
+]
+
+{ #category : 'arrivals' }
+SkBoardMap >> arrive: anArrived [
+	"The fighter of anArrived joins the others, with all its HP."
+
+	| fighter |
+	fighter := anArrived fighter.
+	arrivals := arrivals reject: [ :each | each fighter name = fighter name ].
+	self
+		addFighter: fighter
+		at: anArrived cell
+		facing: anArrived facing
+		hp: fighter maxHp.
+	statuses at: fighter name put: #(  )
+]
+
 { #category : 'badges' }
 SkBoardMap >> badgeOf: aName hp: aNumber [
 
-	^ '{1}  HP {2}' format: {
+	^ '{1} {2}' format: {
 			  aName.
 			  aNumber }
 ]
@@ -284,6 +342,22 @@ SkBoardMap >> entityOccupying: aCell [
 	"Only the entities my viewer sees are drawn, and picked."
 
 	^ (super entityOccupying: aCell) ifNotNil: [ :entity | (self shows: entity) ifTrue: [ entity ] ]
+]
+
+{ #category : 'facing' }
+SkBoardMap >> face: aName to: aDirection [
+	"The fighter named aName looks toward aDirection, as the battle says it: #north, #east, #south or #west."
+
+	facings at: aName put: aDirection
+]
+
+{ #category : 'facing' }
+SkBoardMap >> facingOf: aName [
+	"Where the fighter named aName looks on my grid, turned as I am."
+
+	| directions |
+	directions := #( #north #east #south #west ).
+	^ directions atWrap: (directions indexOf: (facings at: aName)) + rotation
 ]
 
 { #category : 'actions' }
@@ -517,7 +591,7 @@ SkBoardMap >> seenCells [
 
 { #category : 'initialization' }
 SkBoardMap >> setBattle: aBattle [
-	"Copy the terrain of aBattle with its grounds, its beacons and the points, and add an entity for each living fighter, in its team's colour, with its HP and the kinds of its statuses. No AI noted anything yet. I show all until a viewer is set."
+	"Copy the terrain of aBattle with its grounds, its beacons, the points and who is still to come, and add an entity for each living fighter. No AI noted anything yet. I show all until a viewer is set."
 
 	battle := aBattle.
 	self copyTerrain.
@@ -529,14 +603,18 @@ SkBoardMap >> setBattle: aBattle [
 	aBattle teams do: [ :each | points at: each put: (aBattle pointsOf: each) ].
 	statuses := Dictionary new.
 	hps := Dictionary new.
+	facings := Dictionary new.
+	arrivals := aBattle arrivals.
 	notes := OrderedDictionary new.
 	teamColors := self class colorsOfTeams: aBattle teams.
 	teams := Dictionary new.
-	aBattle fighters do: [ :each | teams at: each name put: each team ].
+	aBattle allFighters do: [ :each | teams at: each name put: each team ].
 	aBattle livingFighters do: [ :each |
-			statuses at: each name put: (each statuses collect: [ :status | status kind ]).
-			hps at: each name put: each hp.
-			self addEntity: (self entityFor: each color: (teamColors at: each team)) ]
+			self
+				addFighter: each
+				at: each position
+				facing: each facing
+				hp: each hp ]
 ]
 
 { #category : 'badges' }

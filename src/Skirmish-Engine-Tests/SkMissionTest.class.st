@@ -14,30 +14,30 @@ SkMissionTest >> knownAIsFor: aMission [
 					     ('Odo' -> SkTurtleAI).
 					     ('Wyn' -> SkTacticianAI) }).
 				    ('The mill hill' -> {
-					     ('Odo' -> SkKiterAI).
-					     ('Wyn' -> SkRusherAI).
-					     ('Nessa' -> SkHealerAI) }).
-				    ('The reed road' -> {
-					     ('Odo' -> SkTrapperAI).
-					     ('Wyn' -> SkTacticianAI).
-					     ('Nessa' -> SkTacticianAI).
-					     ('Isla' -> SkBruteAI) }).
-				    ('The toll tower' -> {
 					     ('Odo' -> SkTurtleAI).
 					     ('Wyn' -> SkTurtleAI).
-					     ('Nessa' -> SkTacticianAI).
-					     ('Isla' -> SkMageAI) }).
+					     ('Nessa' -> SkTurtleAI) }).
+				    ('The reed road' -> {
+					     ('Odo' -> SkTacticianAI).
+					     ('Wyn' -> SkTacticianAI).
+					     ('Nessa' -> SkHealerAI).
+					     ('Isla' -> SkKiterAI) }).
+				    ('The toll tower' -> {
+					     ('Odo' -> SkKiterAI).
+					     ('Wyn' -> SkBruteAI).
+					     ('Nessa' -> SkTurtleAI).
+					     ('Isla' -> SkBruteAI) }).
 				    ('Three fires' -> {
 					     ('Odo' -> SkBruteAI).
 					     ('Wyn' -> SkBruteAI).
 					     ('Nessa' -> SkRusherAI).
 					     ('Isla' -> SkTrapperAI) }).
 				    ('The cinder gate' -> {
-					     ('Odo' -> SkTacticianAI).
+					     ('Odo' -> SkTurtleAI).
 					     ('Wyn' -> SkTrapperAI).
-					     ('Nessa' -> SkTacticianAI).
-					     ('Isla' -> SkBruteAI).
-					     ('Pia' -> SkMageAI) }) }) at: aMission name)
+					     ('Nessa' -> SkTurtleAI).
+					     ('Isla' -> SkTrapperAI).
+					     ('Pia' -> SkKiterAI) }) }) at: aMission name)
 ]
 
 { #category : 'tests' }
@@ -45,7 +45,7 @@ SkMissionTest >> testAPersonPlaysTheCompanyAndAIsTheOthers [
 
 	| battle |
 	battle := (SkMission named: 'The ford') newBattleForAPerson.
-	battle fighters do: [ :each | self assert: (battle controllerOf: each) isAutomatic equals: each team = #blue ]
+	battle allFighters do: [ :each | self assert: (battle controllerOf: each) isAutomatic equals: each team = #blue ]
 ]
 
 { #category : 'tests' }
@@ -71,7 +71,7 @@ SkMissionTest >> testTheCompanyIsAlwaysTheSmallerSide [
 
 	SkMission all do: [ :each |
 			| fighters |
-			fighters := each newBattle fighters.
+			fighters := each newBattle allFighters.
 			self
 				assert: (fighters count: [ :one | one team = #red ]) < (fighters count: [ :one | one team = #blue ])
 				description: each name ]

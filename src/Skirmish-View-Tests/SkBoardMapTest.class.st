@@ -6,6 +6,20 @@ Class {
 }
 
 { #category : 'tests' }
+SkBoardMapTest >> testAFacingTurnsWithTheBoard [
+	"North is the side of the first row. After a quarter turn clockwise, that side is on the east of the grid."
+
+	| map |
+	map := SkBoardMap battle: battle.
+	map face: 'Ann' to: #north.
+	self assert: (map facingOf: 'Ann') equals: #north.
+	map rotation: 1.
+	self assert: (map facingOf: 'Ann') equals: #east.
+	map rotation: 3.
+	self assert: (map facingOf: 'Ann') equals: #west
+]
+
+{ #category : 'tests' }
 SkBoardMapTest >> testAFighterOfNoKitIsDrawnPlain [
 
 	| map sprite |
@@ -138,7 +152,7 @@ SkBoardMapTest >> testEachFighterIsAnEntity [
 	self assert: map entities size equals: 2.
 	self assert: ann position equals: 0 @ 0.
 	self assert: bob position equals: 2 @ 0.
-	self assert: ann badgeText equals: 'Ann  HP 12'.
+	self assert: ann badgeText equals: 'Ann 12'.
 	self assert: ann color equals: (SkBoardMap namedTeamColors at: #red).
 	self assert: bob color equals: (SkBoardMap namedTeamColors at: #blue)
 ]
@@ -283,7 +297,7 @@ SkBoardMapTest >> testShowHpChangesTheBadge [
 	| map |
 	map := SkBoardMap battle: battle.
 	map showHp: 3 of: 'Bob'.
-	self assert: (map entityNamed: 'Bob') badgeText equals: 'Bob  HP 3'
+	self assert: (map entityNamed: 'Bob') badgeText equals: 'Bob 3'
 ]
 
 { #category : 'tests' }
@@ -371,4 +385,16 @@ SkBoardMapTest >> testTheTintsTellNothingOfTheEnemiesTheViewerDoesNotSee [
 	battle apply: (SkMove fighter: 'Ann' to: 1 @ 2).
 	self deny: map seenBattle identicalTo: seen.
 	self assert: (map seenBattle fighterNamed: 'Ann') position equals: 1 @ 2
+]
+
+{ #category : 'tests' }
+SkBoardMapTest >> testWhoArrivesIsMarkedOnItsCell [
+
+	| map cell |
+	map := SkBoardMap battle: SkMission theMillHill newBattle.
+	self assert: map arrivalLines asArray equals: #( 'Round 3: Rusk, Dob arriving' ).
+	map rotation: 1.
+	cell := map boardCellOf: 13 @ 3.
+	self assert: (map arrivalAt: cell ifFound: [ :each | each fighter name ] ifNone: [ nil ]) equals: 'Rusk'.
+	self assert: (map arrivalAt: cell + (1 @ 0) ifFound: [ :each | each fighter name ] ifNone: [ nil ]) equals: nil
 ]

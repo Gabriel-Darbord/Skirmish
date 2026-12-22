@@ -3,7 +3,7 @@ I am what an AI plays its fighter's turn through (see SkAI).
 
 My battle is a copy of the real one: ask it anything a battle answers, or try actions on a copy of it to look ahead. After each action, I apply the same action to my copy, so the fighters an AI holds show their new HP and cells.
 
-Reading: me, battle, round, enemies, allies, nearest:, weakest:, distanceTo:, distanceToCell:, spellNamed:, canCast:at:, canCast:on:, canMoveTo:, destinations, cellsToCast:, fightersHitBy:at:.
+Reading: me, battle, round, enemies, allies, arrivals, nearest:, weakest:, distanceTo:, distanceToCell:, spellNamed:, canCast:at:, canCast:on:, canMoveTo:, destinations, cellsToCast:, fightersHitBy:at:.
 Planning: actionToCast:at: and actionToMoveTo: make actions without playing them; after: answers a copy of the battle as it would be after some actions (see SkTacticianAI). timeLeft says how long the AI may still think: a search can stop before it runs out.
 Acting: moveTo:, moveToward:, moveAwayFrom:, cast:at:, cast:on:, act: (an action made as above), endTurn.
 Showing what the AI thinks: say: writes in the panel; note:at: and note:on: write a short note on a cell of the board. They change nothing in the battle.
@@ -82,6 +82,13 @@ SkTurn >> allies [
 	"The living fighters of my team but me, in turn order."
 
 	^ (battle alliesOf: self me) copyWithout: self me
+]
+
+{ #category : 'reading' }
+SkTurn >> arrivals [
+	"The fighters still to come, each with its round, cell and fighter (see SkArrival). In fog, those of my team only."
+
+	^ battle arrivals
 ]
 
 { #category : 'reading' }

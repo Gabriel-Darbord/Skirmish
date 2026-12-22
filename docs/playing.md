@@ -34,7 +34,13 @@ New to the game? Start with the first mission or the first puzzle.
 - Before you click, the board shows what will happen: the way you walk and its
   cost, the HP each fighter loses or gains, who dies, and where a push, a pull
   or a leap ends.
-- Turn the board with R, or the Rotate button, to see behind a cliff.
+- To see behind a hill, turn the board left or right, or look at it from above:
+  the buttons are over the board. From above, a number is a cell's height, and a
+  dark edge is a cliff.
+- The wedge at a fighter's feet shows where it looks. Stab and Ambush, the
+  rogue's, hit harder from behind. A fighter turns as it walks or casts.
+- R3 on a cell: a fighter arrives there as round 3 starts, or next to it when
+  someone stands there. A side with nobody left gets its next ones at once.
 - Point at a fighter to read its HP, points, statuses and spells, and to see
   where it can walk on its next turn. This works while AIs play too.
 - The figures under the board are in the order they play. Point at one, or
@@ -50,7 +56,9 @@ New to the game? Start with the first mission or the first puzzle.
 | 1 to 9 | Choose a spell, or put it away |
 | Escape, or a right click | Put the chosen spell away |
 | Return | End the turn |
-| R | Turn the board a quarter turn |
+| Left, Right | Turn the board |
+| T | See the board from above, or not |
+| N | Show the names, or only the HP |
 
 ### Heights and pushes
 

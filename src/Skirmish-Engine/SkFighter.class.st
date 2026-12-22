@@ -10,7 +10,7 @@ Set me up before the battle starts. Once a battle holds me, I am read-only: only
 		addSpell: (SkSpell named: 'Strike' cost: 3 range: 1 to: 1 damage: 4);
 		yourself
 
-My facing is #north, #east, #south or #west. It changes no rule yet. The battle, not I, knows who controls me.
+My facing is #north, #east, #south or #west. A spell with a backstab hurts me more from behind. Without one before the battle, I start it looking toward the nearest enemy. The battle, not I, knows who controls me.
 "
 Class {
 	#name : 'SkFighter',
@@ -140,7 +140,6 @@ SkFighter >> initialize [
 		maxMp: 3.
 	initiative := 0.
 	position := 1 @ 1.
-	facing := #south.
 	kind := 'Fighter'.
 	spells := OrderedCollection new.
 	statuses := #(  )

@@ -229,7 +229,7 @@ SkSpellEffectTest >> testAPushMovesTheTargetAwayAlongTheLine [
 		assert: (self linesOf: (battle apply: (SkCast fighter: 'Ann' spell: 'Shove' at: 2 @ 1)))
 		equals: #( 'Ann casts Shove at (2@1), facing east' 'Bob loses 2 HP, 8 left' 'Bob is pushed from (2@1) to (4@1)' ).
 	self assert: (battle fighterNamed: 'Bob') position equals: 4 @ 1.
-	self assert: (battle fighterNamed: 'Bob') facing equals: #south
+	self assert: (battle fighterNamed: 'Bob') facing equals: #west
 ]
 
 { #category : 'tests' }

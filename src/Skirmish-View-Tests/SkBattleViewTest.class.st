@@ -31,6 +31,32 @@ SkBattleViewTest >> click: aString in: aView [
 	(aView panel buttons detect: [ :each | each label includesSubstring: aString ]) eventSimulator click
 ]
 
+{ #category : 'helpers' }
+SkBattleViewTest >> clickTool: aString in: aView [
+	"Click the button over the board whose label is aString, or starts with it."
+
+	((self buttonsIn: aView toolbar) detect: [ :each | each label beginsWith: aString ]) eventSimulator click
+]
+
+{ #category : 'helpers' }
+SkBattleViewTest >> duelWhereCatArrives [
+	"Ann against Bob, both played by people. Cat of blue comes at 4@3 in round 2."
+
+	| fighter |
+	fighter := [ :name :team :cell |
+	           (SkFighter named: name team: team)
+		           position: cell;
+		           addSpell: self strike;
+		           yourself ].
+	^ SkBattle
+		  terrain: (SkTerrain rows: #( '0000' '0~20' '0000' ))
+		  fighters: {
+				  (fighter value: 'Ann' value: #red value: 1 @ 1).
+				  (fighter value: 'Bob' value: #blue value: 3 @ 1) }
+		  aims: #(  )
+		  arrivals: { (SkArrival of: (fighter value: 'Cat' value: #blue value: 4 @ 3) inRound: 2) }
+]
+
 { #category : 'tests' }
 SkBattleViewTest >> playedBy: aBlock [
 	"A controller whose AI plays each turn with aBlock, which takes the turn and the AI."
@@ -129,6 +155,36 @@ SkBattleViewTest >> testAFightOfAIsIsPlayedBackWhileShown [
 	self assert: view panel statusLines asArray equals: { battle log last printString }.
 	self assertBoardShowsBattleOf: view.
 	self assertLogOf: view
+]
+
+{ #category : 'tests' }
+SkBattleViewTest >> testAFighterThatArrivesJoinsTheBoardAndTheTurnOrder [
+
+	| view |
+	battle := self duelWhereCatArrives.
+	view := self shownViewWithSteps: 10 milliSeconds.
+	self assert: (view panel statusLines includes: 'Round 2: Cat arriving').
+	self assert: (view timeline cards collect: [ :each | each name ]) asArray equals: #( 'Ann' 'Bob' ).
+	view endTurn.
+	space settle.
+	view endTurn.
+	space settle.
+	self assert: battle round equals: 2.
+	self assert: (view timeline cards collect: [ :each | each name ]) asArray equals: #( 'Ann' 'Bob' 'Cat' ).
+	self assert: (view panel logLines includes: 'Cat arrives').
+	self deny: (view panel statusLines includes: 'Round 2: Cat arriving').
+	self assertBoardShowsBattleOf: view
+]
+
+{ #category : 'tests' }
+SkBattleViewTest >> testAFighterTurnsWhereItWalksAndCasts [
+
+	| view |
+	view := self shownView.
+	self assert: (view board map facingOf: 'Ann') equals: #east.
+	view clickCell: 1 @ 2.
+	self assert: (view board map facingOf: 'Ann') equals: #south.
+	self assertBoardShowsBattleOf: view
 ]
 
 { #category : 'tests' }
@@ -263,7 +319,7 @@ SkBattleViewTest >> testChosenSpellShowsItsCostRangeAndEffect [
 	view chooseSpell: nil.
 	self
 		assert: view panel hintLines asArray
-		equals: #( '1-2: spells, Return: end turn, R: rotate' )
+		equals: #( '1-2: spells, Return: end turn' )
 ]
 
 { #category : 'tests' }
@@ -297,7 +353,7 @@ SkBattleViewTest >> testClickOnAFighterCastsTheChosenSpell [
 	self assert: view panel hintLines first equals: 'The cell is out of range'.
 	self assert: view chosenSpell equals: 'Strike'.
 	self cast: 'Bolt' at: 3 @ 1 in: view.
-	self assert: (view board map entityNamed: 'Bob') badgeText equals: 'Bob  HP 2'.
+	self assert: (view board map entityNamed: 'Bob') badgeText equals: 'Bob 2'.
 	self assertBoardShowsBattleOf: view.
 	self assertLogOf: view
 ]
@@ -465,7 +521,7 @@ SkBattleViewTest >> testFailedPlaybackShowsTheBattleAsItIs [
 		withExceptionDo: [ :error | self assert: error messageText equals: 'Damage cannot be shown' ].
 	self assert: view isWaitingForPerson.
 	self assert: view chosenSpell isNil.
-	self assert: (view board map entityNamed: 'Bob') badgeText equals: 'Bob  HP 2'.
+	self assert: (view board map entityNamed: 'Bob') badgeText equals: 'Bob 2'.
 	self assert: view panel buttonNames asArray equals: #( '1 Strike (3 AP)' '2 Bolt (2 AP)' 'End turn' ).
 	self assertBoardShowsBattleOf: view.
 	self assertLogOf: view
@@ -491,7 +547,7 @@ SkBattleViewTest >> testFighterWithNoSpellCanOnlyWalk [
 	view := self startedView.
 	self assert: view chosenSpell isNil.
 	self assert: view panel statusLines asArray equals: #( 'Round 1: Ann''s turn' '6 AP, 3 MP' ).
-	self assert: view panel hintLines asArray equals: #( 'Return: end turn, R: rotate' ).
+	self assert: view panel hintLines asArray equals: #( 'Return: end turn' ).
 	self assert: view panel buttonNames asArray equals: #( 'End turn' ).
 	view clickCell: 3 @ 1.
 	self assert: view panel hintLines first equals: 'Another fighter stands there'.
@@ -513,7 +569,7 @@ SkBattleViewTest >> testHealingShowsTheNewHp [
 	view clickCell: 3 @ 1.
 	view chooseSpell: 'Mend'.
 	view clickCell: 3 @ 1.
-	self assert: (view board map entityNamed: 'Bob') badgeText equals: 'Bob  HP 4'.
+	self assert: (view board map entityNamed: 'Bob') badgeText equals: 'Bob 4'.
 	self assert: view panel logLines last equals: 'Bob gains 2 HP, 4 now'.
 	self assertBoardShowsBattleOf: view.
 	self assertLogOf: view
@@ -753,7 +809,7 @@ SkBattleViewTest >> testRotatingDuringASlideWaitsForItsEnd [
 	| view |
 	view := self shownViewWithSteps: 60 milliSeconds.
 	view clickCell: 1 @ 3.
-	view rotateBoard.
+	view toolbar turnRight.
 	self assert: view board map rotation equals: 0.
 	space settle.
 	self assert: view board map rotation equals: 1.
@@ -878,7 +934,7 @@ SkBattleViewTest >> testStartWaitsForThePerson [
 	view := self startedView.
 	self assert: view isWaitingForPerson.
 	self assert: view panel statusLines asArray equals: #( 'Round 1: Ann''s turn' '6 AP, 3 MP' ).
-	self assert: view panel hintLines first equals: '1-2: spells, Return: end turn, R: rotate'.
+	self assert: view panel hintLines first equals: '1-2: spells, Return: end turn'.
 	self assert: view panel buttonNames asArray equals: #( '1 Strike (3 AP)' '2 Bolt (2 AP)' 'End turn' ).
 	self assert: view chosenSpell isNil.
 	self assert: view board selectedEntity name equals: 'Ann'.
@@ -926,6 +982,17 @@ SkBattleViewTest >> testStatusesAndLaidGroundsShowAsTheyComeAndGo [
 ]
 
 { #category : 'tests' }
+SkBattleViewTest >> testTheArrowsTurnTheBoardEitherWay [
+
+	| view |
+	view := self shownView.
+	self pressKey: KeyboardKey left place: 80 in: view.
+	self assert: view board map rotation equals: 3.
+	2 timesRepeat: [ self pressKey: KeyboardKey right place: 79 in: view ].
+	self assert: view board map rotation equals: 1
+]
+
+{ #category : 'tests' }
 SkBattleViewTest >> testTheBlastGoesWhenTheActionChanges [
 
 	| view board |
@@ -959,13 +1026,13 @@ SkBattleViewTest >> testTheBlastGoesWhenTheSpellCanNoLongerBeCast [
 
 { #category : 'tests' }
 SkBattleViewTest >> testTheBoardStaysRotatedWhenDrawnAnew [
-	"The button over the board rotates it. A replay that goes back shows the battle anew, seen from the same side."
+	"The buttons over the board rotate it, either way. A replay that goes back shows the battle anew, seen from the same side."
 
-	| view button |
+	| view |
 	view := self shownView.
-	button := view viewport children detect: [ :each | each isKindOf: TacButton ].
-	self assert: button label equals: 'Rotate'.
-	button eventSimulator click.
+	self clickTool: '< Rotate' in: view.
+	self assert: view board map rotation equals: 3.
+	2 timesRepeat: [ self clickTool: 'Rotate >' in: view ].
 	self assert: view board map rotation equals: 1.
 	view showBattleAsItIs.
 	self assert: view board map rotation equals: 1.
@@ -982,6 +1049,17 @@ SkBattleViewTest >> testTheCardFollowsWhatIsPlayedBack [
 	self assert: view card lines second equals: 'HP 2 of 4, 6 AP, 3 MP'.
 	self cast: 'Bolt' at: 3 @ 1 in: view.
 	self assert: view card isNil
+]
+
+{ #category : 'tests' }
+SkBattleViewTest >> testTheKeyNHidesTheNames [
+
+	| view |
+	view := self shownView.
+	self pressKey: KeyboardKey N place: 17 in: view.
+	self assert: (self badgesDrawnOn: view board) equals: (battle fighters collect: [ :each | each hp printString ]) asArray sort.
+	self pressKey: KeyboardKey N place: 17 in: view.
+	self assertBoardShowsBattleOf: view
 ]
 
 { #category : 'tests' }
@@ -1005,6 +1083,27 @@ SkBattleViewTest >> testTheKeyRRotatesTheBoardWhereClicksStillAct [
 	space settle.
 	self assert: (battle fighterNamed: 'Ann') position equals: 1 @ 3.
 	self assert: (board map entityNamed: 'Ann') position equals: (board map boardCellOf: 1 @ 3)
+]
+
+{ #category : 'tests' }
+SkBattleViewTest >> testTheKeyTShowsTheBoardFromAboveWhereClicksStillAct [
+	"Ann stays selected, the board fills its frame again, and the next fight is seen from above too."
+
+	| view board |
+	view := self shownView.
+	board := view board.
+	self pressKey: KeyboardKey T place: 23 in: view.
+	self assert: board isFromAbove.
+	self assert: board selectedEntity equals: (board map entityNamed: 'Ann').
+	space settle.
+	self assert: (board boundsInSpace center - view viewport boundsInSpace center) r < 2.
+	board eventSimulator clickAt: (board localPointToGlobal: (board middleOf: 0 @ 2)).
+	space settle.
+	self assert: (battle fighterNamed: 'Ann') position equals: 1 @ 3.
+	self assertBoardShowsBattleOf: view.
+	self assert: (SkBattleView on: self duel) board isFromAbove.
+	self pressKey: KeyboardKey T place: 23 in: view.
+	self deny: board isFromAbove
 ]
 
 { #category : 'tests' }
@@ -1087,11 +1186,25 @@ SkBattleViewTest >> testTheRightButtonPutsTheSpellAwayThenWalks [
 ]
 
 { #category : 'tests' }
+SkBattleViewTest >> testTheToolsAreLitWhenTheyAreOn [
+
+	| view lit |
+	view := self shownView.
+	lit := [ (self buttonsIn: view toolbar) select: [ :each | each isSelected ] thenCollect: [ :each | each label ] ].
+	self assert: lit value asArray equals: #( 'Names (N)' ).
+	self clickTool: 'Names' in: view.
+	self clickTool: 'Top view' in: view.
+	self assert: lit value asArray equals: #( 'Top view (T)' )
+]
+
+{ #category : 'tests' }
 SkBattleViewTest >> testTheTurnOrderOfTheLargestFightFitsUnderTheBoard [
-	"Twelve fighters, in a window of the size the game opens with."
+	"Twelve fighters, once all have arrived, in a window of the size the game opens with."
 
 	| view cards column |
-	battle := SkMission theCinderGate newBattleForAPerson.
+	battle := SkMission theCinderGate newBattle.
+	battle allFighters do: [ :each | battle control: each name with: TacHumanController new ].
+	[ battle arrivals isEmpty ] whileFalse: [ battle apply: (SkEndTurn fighter: battle currentFighter name) ].
 	view := self shownView.
 	cards := view timeline cards.
 	self assert: cards size equals: 12.

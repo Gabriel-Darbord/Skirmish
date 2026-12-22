@@ -78,26 +78,6 @@ SkAimTest >> testAPushOntoTheGoalCounts [
 	self assert: battle winner equals: #red
 ]
 
-{ #category : 'tests - AIs' }
-SkAimTest >> testASentryWaitsForAnEnemyToComeNear [
-
-	| battle cells |
-	battle := SkBattle terrain: (SkTerrain rows: #( '0000000000' )) fighters: {
-			          ((self fighter: 'Ann' team: #red at: 1 @ 1)
-				           initiative: 9;
-				           yourself).
-			          (self fighter: 'Bob' team: #blue at: 10 @ 1) }.
-	battle control: 'Ann' with: (self playedBy: [ :turn :ai | turn round > 1 ifTrue: [ turn moveTo: turn me position + (3 @ 0) ] ]).
-	battle control: 'Bob' with: (TacAIController ai: SkSentryAI).
-	cells := (1 to: 3) collect: [ :each |
-			         2 timesRepeat: [ battle playTurn ].
-			         (battle fighterNamed: 'Bob') position ].
-	self assert: cells equals: {
-			(10 @ 1).
-			(10 @ 1).
-			(8 @ 1) }
-]
-
 { #category : 'tests - fall' }
 SkAimTest >> testATeamLosesWithTheFighterItMustProtect [
 

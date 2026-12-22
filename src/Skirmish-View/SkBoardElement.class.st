@@ -5,7 +5,9 @@ SkBattleView outlines a fighter with `showSelection:`, which also tints the cell
 
 Over a tinted cell, I show what a click there would do (`showAim`), as my map foresees it: the cells a walk goes through, the blast of a spell in orange, a ghost where each fighter moved would land, with an arrow, and over each fighter touched, the HP it loses or gains and what else happens to it. Over any other fighter, while no spell is chosen, I tint the cells it could walk to, in its team's colour. `aimMarkers` holds all this but the blast, which is in `blastMarkers`.
 
-A cliff hides what is behind it: `rotateIn:` turns the board, and a line on the sides of a column marks each level.
+A cliff hides what is behind it: `rotateBy:` turns the board, `toggleViewFromAbove` shows it from above, on square cells, and a line on the sides of a column marks each level. What stays from one fight to the next is in my `settings`.
+
+A wedge at the feet of each fighter shows where it looks. A cell where a fighter arrives holds a frame in its team's colour, with the round.
 
 Cells that a team must reach hold a diamond in its colour. Badges that would cover each other are lifted (`spreadBadges`).
 
@@ -23,7 +25,9 @@ Class {
 		'aimMarkers',
 		'secondaryAction',
 		'hoverAction',
-		'rotation'
+		'rotation',
+		'settings',
+		'facingWedges'
 	],
 	#category : 'Skirmish-View',
 	#package : 'Skirmish-View'
@@ -119,31 +123,64 @@ SkBoardElement >> addAim: anElement at: anIndex [
 
 { #category : 'building' }
 SkBoardElement >> addBadgeFor: anEntity [
-	"Add its badge, as wide as its text needs, widened at its right end by an icon for each of its statuses. The text is centred both ways in the rest of the badge, as Bloc measures it: IsoTiles puts it 3 pixels from the top, which leaves it high. A badge is not laid out yet: its size and position are read from its constraints."
+	"A small box one can see through, over its head, or at its feet from above: its name and its HP, or its HP alone, then an icon for each of its statuses. It is outlined in its badge colour."
 
-	| kinds badge wide width more size |
-	super addBadgeFor: anEntity.
-	badge := entityBadges at: anEntity.
-	wide := badge constraints horizontal resizer size.
-	width := anEntity badgeText size * 6 + 16.
+	| badge text kinds width size icon middle |
+	text := settings showsNames
+		        ifTrue: [ anEntity badgeText ]
+		        ifFalse: [ (map hpOf: anEntity name) printString ].
 	kinds := map statusesOf: anEntity name.
-	size := 16.
-	more := kinds size * (size + 2).
-	badge layout: BlFrameLayout new.
-	badge children first constraintsDo: [ :c |
-			c frame horizontal alignCenter.
-			c frame vertical alignCenter.
-			c margin: (BlInsets right: more) ].
+	icon := 14.
+	width := text size * 6 + 10.
+	size := width + (kinds size * (icon + 2)) @ 17.
+	badge := BlElement new
+		         layout: BlFrameLayout new;
+		         geometry: (BlRoundedRectangleGeometry cornerRadius: 6);
+		         background: (Color black alpha: 0.4);
+		         border: (BlBorder paint: anEntity badgeColor width: 1);
+		         extent: size;
+		         yourself.
+	badge addChild: ((BlTextElement new text: (text asRopedText
+					   foreground: Color white;
+					   fontSize: 11;
+					   yourself))
+			 constraintsDo: [ :c |
+					 c frame horizontal alignCenter.
+					 c frame vertical alignCenter.
+					 c margin: (BlInsets right: size x - width) ];
+			 yourself).
 	kinds withIndexDo: [ :kind :index |
-			badge addChild: (((SkArt iconOf: kind) asElementOfHeight: size)
+			badge addChild: (((SkArt iconOf: kind) asElementOfHeight: icon)
 					 constraintsDo: [ :c |
 							 c frame horizontal alignLeft.
 							 c frame vertical alignCenter.
-							 c margin: (BlInsets left: width - 6 + (index - 1 * (size + 2))) ];
+							 c margin: (BlInsets left: width - 4 + (index - 1 * (icon + 2))) ];
 					 yourself) ].
-	badge
-		width: width + more;
-		position: badge constraints position + (wide - width - more / 2 @ 0)
+	middle := self isFromAbove
+		          ifTrue: [ (self footOf: anEntity position) + (0 @ 2) ]
+		          ifFalse: [ (self middleOf: anEntity position) - (0 @ (anEntity height + 14)) ].
+	badge position: middle - (size x / 2 @ 0).
+	entityBadges at: anEntity put: (self addPiece: badge)
+]
+
+{ #category : 'building' }
+SkBoardElement >> addCliffFrom: aCell to: aDirection [
+	"The shadow of the cliff between aCell and its neighbour to the north or to the west, both drawn already, along the foot of the cliff."
+
+	| other steps |
+	other := aCell - (aDirection = #north
+		          ifTrue: [ 0 @ 1 ]
+		          ifFalse: [ 1 @ 0 ]).
+	(map includesCell: other) ifFalse: [ ^ self ].
+	((map at: aCell) = #water or: [ (map at: other) = #water ]) ifTrue: [ ^ self ].
+	steps := (map heightAt: aCell) - (map heightAt: other).
+	steps abs < 2 ifTrue: [ ^ self ].
+	self addPiece: (steps < 0
+			 ifTrue: [ self newShadowOf: aCell along: aDirection ]
+			 ifFalse: [
+					 self newShadowOf: other along: (aDirection = #north
+							  ifTrue: [ #south ]
+							  ifFalse: [ #east ]) ])
 ]
 
 { #category : 'building' }
@@ -151,6 +188,7 @@ SkBoardElement >> addColumn: aCell [
 	"As IsoMapElement>>addColumn:, with the sides in the colours of my map's biome and a seam at each level; then the ground of the cell, if it has one (see addGroundOf:)."
 
 	| corners up palette |
+	self isFromAbove ifTrue: [ ^ self addSquare: aCell ].
 	palette := self palette.
 	corners := projection cornersOfCell: aCell.
 	up := self lift: (map heightAt: aCell).
@@ -175,8 +213,23 @@ SkBoardElement >> addColumn: aCell [
 ]
 
 { #category : 'building' }
+SkBoardElement >> addEntity: anEntity [
+	"Also a wedge on the ground, which slides with it. From above, the wedge lies over the figure, which would hide it."
+
+	| wedge |
+	wedge := self newFacingOf: anEntity.
+	self isFromAbove ifFalse: [ self addPiece: wedge ].
+	super addEntity: anEntity.
+	self isFromAbove ifTrue: [ self addPiece: wedge ].
+	entityPieces at: anEntity put: (self isFromAbove
+			 ifTrue: [ (entityPieces at: anEntity) , { wedge } ]
+			 ifFalse: [ { wedge } , (entityPieces at: anEntity) ]).
+	facingWedges at: anEntity put: wedge
+]
+
+{ #category : 'building' }
 SkBoardElement >> addGroundOf: aCell [
-	"Draw the ground of aCell, the fog on it, its beacon, whose goal it is, and the outline of the notes on it. A flat ground lies on the top face and takes its place under the tints of the cell. The fog darkens the column of a cell the viewer of my map does not see; the tints lie above it, so a person sees where to go. The beacon ring, the goal and the outline lie on what lies there. An upright ground stands on the middle of the cell, above them, under whoever stands there."
+	"Draw the ground of aCell, the fog on it, its beacon, whose goal it is, who arrives there, and the outline of the notes on it. A flat ground lies on the top face and takes its place under the tints of the cell. The fog darkens the column of a cell the viewer of my map does not see; the tints lie above it, so a person sees where to go. The beacon ring, the goal and the outline lie on what lies there. An upright ground stands on the middle of the cell, above them, under whoever stands there."
 
 	| standing |
 	standing := OrderedCollection new.
@@ -191,6 +244,7 @@ SkBoardElement >> addGroundOf: aCell [
 	(map showsCell: (map battleCellOf: aCell)) ifFalse: [ topFaces at: aCell put: (self addPiece: (self newFogOf: aCell)) ].
 	map beaconAt: aCell ifFound: [ :team | self addPiece: (self newBeaconOf: aCell heldBy: team) ] ifNone: [ ].
 	map goalAt: aCell ifFound: [ :team | self addPiece: (self newGoalOf: aCell for: team) ] ifNone: [ ].
+	map arrivalAt: aCell ifFound: [ :arrival | (self newArrivalOf: arrival at: aCell) do: [ :each | self addPiece: each ] ] ifNone: [ ].
 	(map notesAt: aCell) ifNotEmpty: [ self addPiece: (self newNoteOutlineOf: aCell) ].
 	standing do: [ :each | self addPiece: each ]
 ]
@@ -205,6 +259,23 @@ SkBoardElement >> addSeamsOf: aCell [
 			| line |
 			line := { 4. 3. 2 } collect: [ :each | (corners at: each) + (self lift: level) ].
 			self addPolygon: line , (line reversed collect: [ :each | each + (0 @ 1) ]) color: (Color black alpha: 0.3) ]
+]
+
+{ #category : 'building' }
+SkBoardElement >> addSquare: aCell [
+	"aCell seen from above: the higher, the lighter, with its height in a corner and the shadows of the cliffs beside it."
+
+	| level color face |
+	level := (map heightAt: aCell) - 1 max: 0.
+	color := self colorOfTerrain: (map at: aCell) at: aCell.
+	face := self addPolygon: (self topOfCell: aCell) color: (color adjustBrightness: level * 0.05).
+	cellSequence add: aCell.
+	firstPieces at: aCell put: face.
+	topFaces at: aCell put: face.
+	self addGroundOf: aCell.
+	self addCliffFrom: aCell to: #north.
+	self addCliffFrom: aCell to: #west.
+	level > 0 ifTrue: [ self addPiece: (self newHeight: level of: aCell) ]
 ]
 
 { #category : 'accessing' }
@@ -252,10 +323,10 @@ SkBoardElement >> boundsOf: anEntity at: aCell [
 ]
 
 { #category : 'building' }
-SkBoardElement >> boundsOfBadge: aBadge [
-	"Where aBadge is, in my coordinates. A badge just added is not laid out yet: its constraints tell."
+SkBoardElement >> boundsOfPiece: aPiece [
+	"Where aPiece, a badge or a wedge, is in my coordinates. A piece just added is not laid out yet: its constraints tell."
 
-	^ aBadge constraints position extent: aBadge constraints horizontal resizer size @ aBadge constraints vertical resizer size
+	^ aPiece constraints position extent: aPiece constraints horizontal resizer size @ aPiece constraints vertical resizer size
 ]
 
 { #category : 'picking' }
@@ -321,6 +392,13 @@ SkBoardElement >> colorOfTerrain: aSymbol at: aCell [
 		  ifFalse: [ base adjustBrightness: 0.03 ]
 ]
 
+{ #category : 'accessing' }
+SkBoardElement >> facingWedges [
+	"The wedge that shows where each entity looks, by entity."
+
+	^ facingWedges
+]
+
 { #category : 'effects' }
 SkBoardElement >> fade: anEntity then: aBlock [
 	"Fade anEntity out over two steps, with its badge, then evaluate aBlock. Without animation, or when I do not draw it, evaluate it at once."
@@ -333,25 +411,52 @@ SkBoardElement >> fade: anEntity then: aBlock [
 
 { #category : 'showing' }
 SkBoardElement >> fitIn: aViewport [
-	"Zoom aViewport so that I fill most of it, in its middle."
+	"Zoom aViewport so that I fill most of it, in its middle. I may have another shape than the one I was last laid out with: my constraints tell."
 
-	| zoom |
+	| size zoom |
+	size := (self boundsOfPiece: self) extent.
 	aViewport resetView.
-	zoom := (aViewport extent x / self extent x min: aViewport extent y / self extent y) * 0.9.
+	zoom := (aViewport extent x / size x min: aViewport extent y / size y) * 0.9.
 	aViewport zoomBy: zoom at: 0 @ 0.
-	aViewport panBy: aViewport extent - (self extent * aViewport zoom) / 2
+	aViewport panBy: aViewport extent - (size * aViewport zoom) / 2
+]
+
+{ #category : 'building' }
+SkBoardElement >> fitToMap [
+	"From above, a cell is a square and a column has no height."
+
+	self isFromAbove ifFalse: [
+			projection := IsoProjection new.
+			levelHeight := 14.
+			^ super fitToMap ].
+	projection := SkTopProjection new
+		              origin: 24 @ 30;
+		              yourself.
+	levelHeight := 0.
+	self extent: map extent * (projection tileWidth @ projection tileHeight) + (48 @ 60)
 ]
 
 { #category : 'building' }
 SkBoardElement >> flatPieceOf: anArt at: aCell [
-	"anArt fitted to the top face of aCell: its canvas is the bounding box of the diamond, whose corners are top, right, bottom and left."
+	"anArt fitted to the top face of aCell: its canvas is the bounding box of the diamond, whose corners are top, right, bottom and left. From above, the diamond is turned and stretched into the square."
 
-	| top bottom left |
-	top := (self topOfCell: aCell) first.
-	bottom := (self topOfCell: aCell) third.
-	left := (self topOfCell: aCell) fourth.
-	^ (anArt asElementOfHeight: bottom y - top y)
-		  position: left x @ top y;
+	| corners side |
+	corners := self topOfCell: aCell.
+	self isFromAbove ifFalse: [
+			^ (anArt asElementOfHeight: corners third y - corners first y)
+				  position: corners fourth x @ corners first y;
+				  yourself ].
+	side := projection tileWidth.
+	^ BlElement new
+		  extent: side asPoint;
+		  position: corners first;
+		  clipChildren: false;
+		  addChild: (anArt asElement transformDo: [ :t |
+						   t
+							   topLeftOrigin;
+							   scaleBy: side asPoint * 2 sqrt / anArt extent;
+							   rotateBy: -45;
+							   translateBy: side / -2 @ (side / 2) ]);
 		  yourself
 ]
 
@@ -363,6 +468,15 @@ SkBoardElement >> floatAnchorOf: anEntity [
 		  at: anEntity
 		  ifPresent: [ :badge | badge constraints position + (badge constraints horizontal resizer size / 2 @ 0) ]
 		  ifAbsent: [ (self spriteBoundsOf: anEntity) topCenter ]
+]
+
+{ #category : 'geometry' }
+SkBoardElement >> footOf: aCell [
+	"Where what stands on aCell stands: its middle, or lower from above, so that a figure stays inside its square."
+
+	^ (self middleOf: aCell) + (0 @ (self isFromAbove
+		    ifTrue: [ 14 ]
+		    ifFalse: [ 0 ]))
 ]
 
 { #category : 'effects' }
@@ -418,6 +532,7 @@ SkBoardElement >> initialize [
 
 	super initialize.
 	rotation := 0.
+	settings := SkBoardSettings default.
 	cellAction := [ :cell |  ].
 	secondaryAction := [ :cellOrNil |  ].
 	hoverAction := [ :cellOrNil |  ].
@@ -439,6 +554,12 @@ SkBoardElement >> isDrawing: anEntity [
 	"Whether I drew anEntity when I was last built: only then can it slide."
 
 	^ entityPieces includesKey: anEntity
+]
+
+{ #category : 'accessing' }
+SkBoardElement >> isFromAbove [
+
+	^ settings isFromAbove
 ]
 
 { #category : 'testing' }
@@ -463,6 +584,24 @@ SkBoardElement >> middleOf: aCell [
 	| corners |
 	corners := self topOfCell: aCell.
 	^ (corners at: 2) + (corners at: 4) / 2
+]
+
+{ #category : 'private' }
+SkBoardElement >> newArrivalOf: anArrival at: aCell [
+	"Where and when a fighter comes: a frame inside aCell in its team's colour, with the round."
+
+	| corners middle color text |
+	corners := self topOfCell: aCell.
+	middle := self middleOf: aCell.
+	color := map colorOfTeam: anArrival team.
+	text := TacText label: 'R' , anArrival round printString color: Color white.
+	text position: middle - ((TacText widthOf: 'R' , anArrival round printString) / 2 @ (TacText lineHeight / 2)).
+	^ {
+		  ((self polygonElement: (corners collect: [ :each | each + (middle - each * 0.12) ]))
+			   background: (color alpha: 0.4);
+			   border: (BlBorder paint: color width: 2);
+			   yourself).
+		  text }
 ]
 
 { #category : 'aiming' }
@@ -516,6 +655,24 @@ SkBoardElement >> newBlastMarker: points [
 ]
 
 { #category : 'private' }
+SkBoardElement >> newFacingOf: anEntity [
+	"A wedge in the colour of its team, on the side of its cell it looks toward, wide enough to show from behind the figure."
+
+	| side middle edge half |
+	side := self sideOf: anEntity position toward: (map facingOf: anEntity name).
+	middle := self middleOf: anEntity position.
+	edge := side first + side last / 2 - middle.
+	half := side last - side first * 0.36.
+	^ (self polygonElement: {
+				   (middle + (edge * 0.5) - half).
+				   (middle + edge).
+				   (middle + (edge * 0.5) + half) })
+		  background: anEntity color;
+		  border: (BlBorder paint: (Color white alpha: 0.8) width: 1);
+		  yourself
+]
+
+{ #category : 'private' }
 SkBoardElement >> newFogOf: aCell [
 	"A dark veil over what shows of the column of aCell: its top face and its two sides."
 
@@ -554,6 +711,18 @@ SkBoardElement >> newGoalOf: aCell for: aTeam [
 	^ (self polygonElement: (corners collect: [ :each | each + (middle - each * 0.22) ]))
 		  background: (color alpha: 0.35);
 		  border: (BlBorder paint: color width: 3);
+		  yourself
+]
+
+{ #category : 'private' }
+SkBoardElement >> newHeight: aNumber of: aCell [
+	"The number of levels of aCell, small, in its top left corner."
+
+	^ (BlTextElement new text: (aNumber printString asRopedText
+				    foreground: (Color white alpha: 0.75);
+				    fontSize: 11;
+				    yourself))
+		  position: (self topOfCell: aCell) first + (4 @ 1);
 		  yourself
 ]
 
@@ -613,6 +782,18 @@ SkBoardElement >> newNoteTagOf: aCell [
 		  yourself
 ]
 
+{ #category : 'private' }
+SkBoardElement >> newShadowOf: aCell along: aDirection [
+
+	| side middle inner |
+	side := self sideOf: aCell toward: aDirection.
+	middle := self middleOf: aCell.
+	inner := side collect: [ :each | each + (middle - each * 0.25) ].
+	^ (self polygonElement: side , inner reversed)
+		  background: (Color black alpha: 0.6);
+		  yourself
+]
+
 { #category : 'aiming' }
 SkBoardElement >> newStepOf: aCell [
 	"What shows that a walk goes through aCell: a diamond a little smaller than it."
@@ -641,14 +822,12 @@ SkBoardElement >> newViewport [
 ]
 
 { #category : 'showing' }
-SkBoardElement >> newViewportRotatedBy: aBlock [
-	"As newViewport, with a button in its corner that evaluates aBlock: it should send me rotateIn:, once nothing slides on me."
+SkBoardElement >> newViewportChangedBy: aBlock [
+	"As newViewport, with a SkBoardToolbar in its corner. aBlock takes each change it asks for, a block, and evaluates it once nothing slides on me."
 
 	| viewport |
 	viewport := self newViewport.
-	viewport addChild: ((TacButton label: 'Rotate' do: aBlock)
-			 position: 12 @ 12;
-			 yourself).
+	viewport addChild: (SkBoardToolbar board: self in: viewport changingBy: aBlock).
 	^ viewport
 ]
 
@@ -721,7 +900,8 @@ SkBoardElement >> resetMarkers [
 	noteTags := OrderedCollection new.
 	glowMarkers := OrderedCollection new.
 	rangeMarkers := OrderedCollection new.
-	aimMarkers := OrderedCollection new
+	aimMarkers := OrderedCollection new.
+	facingWedges := IdentityDictionary new
 ]
 
 { #category : 'building' }
@@ -732,14 +912,13 @@ SkBoardElement >> resetPicking [
 ]
 
 { #category : 'showing' }
-SkBoardElement >> rotateIn: aViewport [
-	"Turn the board a quarter turn clockwise, for a person to see what a cliff hides, and fill aViewport again. The same fighter stays selected. The pointer is over another cell now: nothing is hovered until it moves."
+SkBoardElement >> rotateBy: aNumber [
+	"Turn the board aNumber quarter turns clockwise, for a person to see what a cliff hides. The same fighter stays selected. The pointer is over another cell now: nothing is hovered until it moves."
 
-	rotation := rotation + 1 \\ 4.
+	rotation := rotation + aNumber \\ 4.
 	self hoverCell: nil.
 	map rotation: rotation.
-	self redrawKeepingSelection.
-	self fitIn: aViewport
+	self redrawKeepingSelection
 ]
 
 { #category : 'aiming' }
@@ -799,6 +978,24 @@ SkBoardElement >> showChange: aChange [
 		self showAbove: (self newLabel: text color: aChange color at: (self anchorOf: entity after: aChange)) ]
 ]
 
+{ #category : 'showing' }
+SkBoardElement >> showFacingOf: aName [
+	"The fighter named aName turned: put its wedge where it looks now. Nothing to do for one I do not draw."
+
+	| entity old wedge index |
+	entity := facingWedges keys detect: [ :each | each name = aName ] ifNone: [ ^ self ].
+	old := facingWedges at: entity.
+	wedge := self newFacingOf: entity.
+	index := self children indexOf: old.
+	self removeChild: old.
+	self addChild: wedge at: index.
+	facingWedges at: entity put: wedge.
+	entityPieces at: entity put: ((entityPieces at: entity) collect: [ :each |
+				 each == old
+					 ifTrue: [ wedge ]
+					 ifFalse: [ each ] ])
+]
+
 { #category : 'movement' }
 SkBoardElement >> showReachOf: anEntity [
 	"Also paint the tints blue when they are those of a spell, and tint paler the cells it reaches where it may not be cast."
@@ -818,6 +1015,24 @@ SkBoardElement >> showWalksOf: anEntity [
 	(map reachOf: anEntity) do: [ :cell | aimMarkers add: (self tint: cell color: anEntity color alpha: 0.4) ]
 ]
 
+{ #category : 'accessing' }
+SkBoardElement >> showsNames [
+
+	^ settings showsNames
+]
+
+{ #category : 'geometry' }
+SkBoardElement >> sideOf: aCell toward: aDirection [
+	"The two corners of the top face of aCell on its side toward aDirection, on the grid."
+
+	| corners index |
+	corners := self topOfCell: aCell.
+	index := #( #north #east #south #west ) indexOf: aDirection.
+	^ {
+		  (corners at: index).
+		  (corners atWrap: index + 1) }
+]
+
 { #category : 'building' }
 SkBoardElement >> spreadBadges [
 	"Lift each badge that covers another one, so that all can be read when fighters stand close. The lowest on the screen stays above its fighter, and the ones behind it go up."
@@ -827,9 +1042,9 @@ SkBoardElement >> spreadBadges [
 	(entityBadges values asSortedCollection: [ :a :b | a constraints position y >= b constraints position y ]) do: [ :each |
 			[
 				placed
-					detect: [ :other | (self boundsOfBadge: other) intersects: (self boundsOfBadge: each) ]
+					detect: [ :other | (self boundsOfPiece: other) intersects: (self boundsOfPiece: each) ]
 					ifFound: [ :other |
-							each position: each constraints position x @ ((self boundsOfBadge: other) top - (self boundsOfBadge: each) height - 1).
+							each position: each constraints position x @ ((self boundsOfPiece: other) top - (self boundsOfPiece: each) height - 1).
 							true ]
 					ifNone: [ false ] ] whileTrue.
 			placed add: each ]
@@ -837,11 +1052,12 @@ SkBoardElement >> spreadBadges [
 
 { #category : 'building' }
 SkBoardElement >> spriteBoundsOf: anEntity [
-	"As IsoMapElement, but the middle of the figure's base stands on the middle of its cell, not the bottom of its picture: a figure's base is drawn above the bottom of its canvas (see SkArt class>>figureFoot)."
+	"As IsoMapElement, but the middle of the figure's base stands where a fighter stands (see footOf:), not the bottom of its picture: a figure's base is drawn above the bottom of its canvas (see SkArt class>>figureFoot)."
 
 	| scale |
 	scale := anEntity height / anEntity sprite height.
-	^ (super spriteBoundsOf: anEntity) translateBy: 0 @ (anEntity sprite height - SkArt figureFoot y * scale)
+	^ (super spriteBoundsOf: anEntity) translateBy: (self footOf: anEntity position) - (self middleOf: anEntity position)
+		  + (0 @ (anEntity sprite height - SkArt figureFoot y * scale))
 ]
 
 { #category : 'accessing' }
@@ -862,16 +1078,31 @@ SkBoardElement >> tint: aCell color: aColor alpha: aNumber [
 	^ marker
 ]
 
+{ #category : 'showing' }
+SkBoardElement >> toggleNames [
+	"Show the names of the fighters in their badges, or only their HP."
+
+	settings toggleNames.
+	self redrawKeepingSelection
+]
+
+{ #category : 'showing' }
+SkBoardElement >> toggleViewFromAbove [
+	"Show me from above, or as before. The pointer is over another cell now: nothing is hovered until it moves."
+
+	self hoverCell: nil.
+	settings toggleViewFromAbove.
+	self redrawKeepingSelection
+]
+
 { #category : 'building' }
 SkBoardElement >> uprightPieceOf: anArt at: aCell [
-	"anArt standing on the middle of aCell, as high as a fighter."
+	"anArt standing on aCell, as high as a fighter."
 
-	| corners middle scale |
-	corners := self topOfCell: aCell.
-	middle := (corners at: 2) + (corners at: 4) / 2.
+	| scale |
 	scale := self class figureHeight / anArt height.
 	^ (anArt asElementOfHeight: self class figureHeight)
-		  position: middle - (SkArt decorationFoot * scale);
+		  position: (self footOf: aCell) - (SkArt decorationFoot * scale);
 		  yourself
 ]
 

@@ -94,13 +94,13 @@ SkMission class >> theCinderGate [
 					   (self wynAt: 1 @ 5).
 					   (self islaAt: 1 @ 7).
 					   (self nessaAt: 1 @ 6).
-					   (self piaAt: 2 @ 4).
+					   
 					   (self
 						    foe: 'Vesk'
 						    kit: SkKit guardian
 						    hp: 28
 						    at: 15 @ 6
-						    ai: SkSentryAI).
+						    ai: SkWardenAI).
 					   (self
 						    foe: 'Grim'
 						    kit: SkKit warrior
@@ -140,6 +140,7 @@ SkMission class >> theCinderGate [
 		  aims: {
 				  (SkFallAim team: #red fighter: 'Vesk').
 				  (SkHoldOutAim team: #blue round: 12) };
+		  arrivals: [ { (3 -> (self piaAt: 14 @ 1)) } ];
 		  briefing:
 			  'Vesk''s forge lies behind the lava. He wants the road dark so that nobody sees what he brings through at night. After round 12 his carts are gone, and he with them.';
 		  closing: 'Vesk''s carts stand in the light of every lamp of the road. The company goes home, one beacon at a time.';
@@ -166,7 +167,7 @@ SkMission class >> theFord [
 					   (self
 						    foe: 'Grim'
 						    kit: SkKit warrior
-						    hp: 16
+						    hp: 15
 						    at: 9 @ 3
 						    ai: SkSentryAI).
 					   (self
@@ -178,7 +179,7 @@ SkMission class >> theFord [
 					   (self
 						    foe: 'Rusk'
 						    kit: SkKit ranger
-						    hp: 10
+						    hp: 9
 						    at: 10 @ 5
 						    ai: SkSentryAI) } ])
 		  briefing:
@@ -212,34 +213,25 @@ SkMission class >> theMillHill [
 					   (self
 						    foe: 'Grim'
 						    kit: SkKit warrior
-						    hp: 13
+						    hp: 17
 						    at: 1 @ 3
 						    ai: SkTacticianAI).
 					   (self
 						    foe: 'Hob'
 						    kit: SkKit rogue
-						    hp: 10
-						    at: 1 @ 7
-						    ai: SkTacticianAI).
-					   (self
-						    foe: 'Rusk'
-						    kit: SkKit warrior
 						    hp: 13
-						    at: 13 @ 3
+						    at: 1 @ 7
 						    ai: SkTacticianAI).
 					   (self
 						    foe: 'Murk'
 						    kit: SkKit ranger
-						    hp: 9
+						    hp: 12
 						    at: 7 @ 1
-						    ai: SkTacticianAI).
-					   (self
-						    foe: 'Dob'
-						    kit: SkKit ranger
-						    hp: 9
-						    at: 7 @ 9
 						    ai: SkTacticianAI) } ])
 		  aims: { (SkHoldOutAim team: #red round: 5) };
+		  arrivals: [ {
+				  (3 -> (self foe: 'Rusk' kit: SkKit warrior hp: 17 at: 13 @ 3 ai: SkTacticianAI)).
+				  (3 -> (self foe: 'Dob' kit: SkKit ranger hp: 12 at: 7 @ 9 ai: SkTacticianAI)) } ];
 		  briefing:
 			  'Nessa, the lamp keeper of the mill, is alone on her hill, and Vesk''s men come from every side. The village will send help, but not before round 5 ends. Keep the hill until then.';
 		  closing:
@@ -276,12 +268,6 @@ SkMission class >> theReedRoad [
 						    at: 8 @ 5
 						    ai: SkSentryAI).
 					   (self
-						    foe: 'Hob'
-						    kit: SkKit rogue
-						    hp: 11
-						    at: 10 @ 2
-						    ai: SkSentryAI).
-					   (self
 						    foe: 'Murk'
 						    kit: SkKit sapper
 						    hp: 11
@@ -292,12 +278,6 @@ SkMission class >> theReedRoad [
 						    kit: SkKit ranger
 						    hp: 11
 						    at: 15 @ 3
-						    ai: SkSentryAI).
-					   (self
-						    foe: 'Dob'
-						    kit: SkKit warrior
-						    hp: 15
-						    at: 15 @ 7
 						    ai: SkSentryAI) } ])
 		  aims: {
 				  (SkReachAim
@@ -309,6 +289,9 @@ SkMission class >> theReedRoad [
 							   (17 @ 6) }
 					   place: 'the gate').
 				  (SkFallAim team: #blue fighter: 'Nessa') };
+		  arrivals: [ {
+				  (3 -> (self foe: 'Hob' kit: SkKit rogue hp: 11 at: 1 @ 9 ai: SkTacticianAI)).
+				  (3 -> (self foe: 'Dob' kit: SkKit warrior hp: 15 at: 1 @ 1 ai: SkTacticianAI)) } ];
 		  briefing:
 			  'Three ways lead through the marsh, and Vesk''s men watch them all. Isla, who studies the reeds, joins the company. Nessa carries the lantern: if she falls, the flame dies with her.';
 		  closing:
@@ -344,7 +327,7 @@ SkMission class >> theTollTower [
 						    kit: SkKit guardian
 						    hp: 26
 						    at: 11 @ 5
-						    ai: SkSentryAI).
+						    ai: SkWardenAI).
 					   (self
 						    foe: 'Grim'
 						    kit: SkKit warrior

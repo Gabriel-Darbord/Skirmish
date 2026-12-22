@@ -360,7 +360,7 @@ SkTurnTest >> testTheTwentyActionLimitStopsAnAIThatNeverEndsItsTurn [
 	self assert: (events count: [ :each | each class = SkSpellCast ]) equals: 20.
 	self
 		assert: (self linesOf: (events last: 3))
-		equals: #( 'Ann casts Wave at (1@1), facing south' 'Ann ends the turn' 'Round 1: Bob starts the turn with 6 AP and 3 MP' )
+		equals: #( 'Ann casts Wave at (1@1), facing east' 'Ann ends the turn' 'Round 1: Bob starts the turn with 6 AP and 3 MP' )
 ]
 
 { #category : 'tests' }

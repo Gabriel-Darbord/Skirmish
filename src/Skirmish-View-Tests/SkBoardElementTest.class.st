@@ -46,6 +46,15 @@ SkBoardElementTest >> labelsAimedOn: aBoard [
 ]
 
 { #category : 'tests' }
+SkBoardElementTest >> testABadgeCanBeSeenThrough [
+
+	| element badge |
+	element := self boardReporting: [ :cell |  ].
+	badge := self badgeOf: 'Ann' on: element.
+	self assert: badge background paint color alpha < 0.5
+]
+
+{ #category : 'tests' }
 SkBoardElementTest >> testABeaconIsARingInTheColourOfItsHolder [
 
 	| map board |
@@ -69,6 +78,29 @@ SkBoardElementTest >> testAFigureStandsOnTheMiddleOfItsCell [
 	bounds := board spriteBoundsOf: entity.
 	foot := bounds origin + (SkArt figureFoot * (entity height / entity sprite height)).
 	self assert: (foot distanceTo: (self centreOf: (board topOfCell: entity position))) < 1
+]
+
+{ #category : 'tests' }
+SkBoardElementTest >> testAWedgeShowsWhereAFighterLooks [
+	"Turned, a fighter has its wedge on another side of its cell, and still one."
+
+	| element ann sideOfWedge size |
+	element := self boardReporting: [ :cell |  ].
+	ann := element map entityNamed: 'Ann'.
+	sideOfWedge := [
+		               | wedge middle |
+		               wedge := element facingWedges at: ann.
+		               middle := element boundsOfPiece: wedge.
+		               #( #north #east #south #west ) detectMin: [ :each |
+				               | side |
+				               side := element sideOf: ann position toward: each.
+				               side first + side last / 2 distanceTo: middle center ] ].
+	self assert: sideOfWedge value equals: #east.
+	size := element childrenCount.
+	element map face: 'Ann' to: #south.
+	element showFacingOf: 'Ann'.
+	self assert: sideOfWedge value equals: #south.
+	self assert: element childrenCount equals: size
 ]
 
 { #category : 'tests' }
@@ -168,6 +200,53 @@ SkBoardElementTest >> testFogVeilsTheCellsTheViewerDoesNotSee [
 ]
 
 { #category : 'tests' }
+SkBoardElementTest >> testFromAboveACellTellsItsHeight [
+	"The hill of height 2 at 3@2 is a cliff for its three neighbours on the ground; the fourth is water."
+
+	| element texts |
+	SkBoardSettings default toggleViewFromAbove.
+	element := self boardReporting: [ :cell |  ].
+	texts := element children select: [ :each | each isKindOf: BlTextElement ] thenCollect: [ :each | each text asString ].
+	self assert: texts asArray equals: #( '2' ).
+	self
+		assert:
+		(element children count: [ :each | each background paint ifNil: [ false ] ifNotNil: [ :paint | paint color = (Color black alpha: 0.6) ] ])
+		equals: 3
+]
+
+{ #category : 'tests' }
+SkBoardElementTest >> testFromAboveAFigureStaysInItsSquare [
+
+	| element square figure |
+	SkBoardSettings default toggleViewFromAbove.
+	element := self boardReporting: [ :cell |  ].
+	square := element topOfCell: 0 @ 0.
+	figure := element spriteBoundsOf: (element map entityNamed: 'Ann').
+	self
+		assert: ((square first corner: square third) expandBy: 6)
+		equals: (((square first corner: square third) expandBy: 6) quickMerge: figure)
+]
+
+{ #category : 'tests' }
+SkBoardElementTest >> testFromAboveEachCellIsASquareWhereAClickActs [
+
+	| element clicked map |
+	SkBoardSettings default toggleViewFromAbove.
+	element := self boardReporting: [ :cell | clicked := cell ].
+	map := element map.
+	map cellsDo: [ :cell |
+			| corners |
+			corners := element topOfCell: cell.
+			self assert: (corners collect: [ :each | each - corners first ]) equals: {
+					(0 @ 0).
+					(48 @ 0).
+					(48 @ 48).
+					(0 @ 48) }.
+			element clickAt: (self centreOf: corners).
+			self assert: clicked equals: (map battleCellOf: cell) ]
+]
+
+{ #category : 'tests' }
 SkBoardElementTest >> testHoveringAFighterShowsWhereItCouldWalk [
 	"Bob has 3 MP on his next turn. With a spell chosen, a fighter is a target: its walks would hide where the spell goes."
 
@@ -263,7 +342,7 @@ SkBoardElementTest >> testTheBadgesOfFightersSideBySideDoNotCover [
 	board := SkBoardElement new
 		         map: (SkBoardMap battle: (SkBattle terrain: (SkTerrain rows: #( '0000' '0000' '0000' )) fighters: fighters));
 		         yourself.
-	badges := (1 to: 5) collect: [ :index | board boundsOfBadge: (self badgeOf: 'Fighter' , index asString on: board) ].
+	badges := (1 to: 5) collect: [ :index | board boundsOfPiece: (self badgeOf: 'Fighter' , index asString on: board) ].
 	badges combinations: 2 atATimeDo: [ :pair | self deny: (pair first intersects: pair second) ]
 ]
 

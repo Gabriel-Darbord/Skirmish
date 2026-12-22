@@ -64,6 +64,15 @@ SkStoryViewTest >> testAMissionShowsItsTextItsGoalsAndTheCompany [
 ]
 
 { #category : 'tests' }
+SkStoryViewTest >> testAMissionTellsWhoArrivesAndWhen [
+
+	| game |
+	game := SkGameView new.
+	game showMission: SkMission theReedRoad.
+	self assert: ((self labelsIn: game) count: [ :each | each = 'Round 3' ]) equals: 2
+]
+
+{ #category : 'tests' }
 SkStoryViewTest >> testAMissionWonByAIsIsMarkedSoAndShowsItsClosing [
 
 	| game mission ais |

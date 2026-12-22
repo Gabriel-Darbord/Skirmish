@@ -72,9 +72,15 @@ SkScenarioView >> initialize [
 ]
 
 { #category : 'building' }
-SkScenarioView >> newCardOf: aFighter color: aColor [
-	"The figure of aFighter on its team's colour, its name and its class."
+SkScenarioView >> newCardOf: aFighter in: aBattle color: aColor [
+	"The figure of aFighter on its team's colour, its name, its class, and its round when it comes during aBattle."
 
+	| lines |
+	lines := {
+		         (self label: aFighter name).
+		         (self note: aFighter kind) } , (aBattle arrivals
+		          select: [ :each | each fighter == aFighter ]
+		          thenCollect: [ :each | self note: 'Round ' , each round printString ]).
 	^ BlElement new
 		  layout: (BlLinearLayout vertical
 				   cellSpacing: 2;
@@ -86,10 +92,8 @@ SkScenarioView >> newCardOf: aFighter color: aColor [
 		  constraintsDo: [ :c |
 				  c horizontal exact: ((TacText widthOf: aFighter name) + 16 max: 76).
 				  c vertical fitContent ];
-		  addChildren: {
-				  ((SkArt figureOf: aFighter kind team: aColor) asElementOfHeight: 52).
-				  (self label: aFighter name).
-				  (self note: aFighter kind) };
+		  addChild: ((SkArt figureOf: aFighter kind team: aColor) asElementOfHeight: 52);
+		  addChildren: lines;
 		  yourself
 ]
 
@@ -109,25 +113,36 @@ SkScenarioView >> newRowOf: aFighter [
 ]
 
 { #category : 'building' }
-SkScenarioView >> newSide: aTitle of: someFighters color: aColor [
+SkScenarioView >> newSide: aTitle of: someFighters in: aBattle color: aColor [
+	"The cards hang from the same line: those who arrive later have a line more."
 
 	^ self column: {
 			  (self label: aTitle).
-			  (self row: (someFighters collect: [ :each | self newCardOf: each color: aColor ])) }
+			  ((self row: (someFighters collect: [ :each | self newCardOf: each in: aBattle color: aColor ]))
+				   layout: (BlLinearLayout horizontal cellSpacing: 8);
+				   yourself) }
 ]
 
 { #category : 'building' }
 SkScenarioView >> newSides [
 	"Who fights: the player's side, then the other. A layout's spacing comes before its first child too: a margin sets the two apart without shifting the first."
 
-	| fighters colors ours theirs |
-	fighters := scenario newBattle fighters.
-	colors := SkBoardMap colorsOfTeams: (fighters collect: [ :each | each team ] as: Set).
-	ours := fighters select: [ :each | each team = scenario team ].
-	theirs := fighters reject: [ :each | each team = scenario team ].
+	| battle colors ours theirs |
+	battle := scenario newBattle.
+	colors := SkBoardMap colorsOfTeams: battle teams.
+	ours := battle allFighters select: [ :each | each team = scenario team ].
+	theirs := battle allFighters reject: [ :each | each team = scenario team ].
 	^ (self row: {
-				   (self newSide: 'Your side' of: ours color: (colors at: scenario team)).
-				   ((self newSide: 'Against you' of: theirs color: (colors at: theirs first team))
+				   (self
+					    newSide: 'Your side'
+					    of: ours
+					    in: battle
+					    color: (colors at: scenario team)).
+				   ((self
+					     newSide: 'Against you'
+					     of: theirs
+					     in: battle
+					     color: (colors at: theirs first team))
 					    margin: (BlInsets left: 24);
 					    yourself) })
 		  layout: BlLinearLayout horizontal;
