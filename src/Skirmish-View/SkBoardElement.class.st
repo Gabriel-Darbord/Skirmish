@@ -331,12 +331,14 @@ SkBoardElement >> indexAboveTintsOf: aCell [
 
 { #category : 'initialization' }
 SkBoardElement >> initialize [
+	"The second of two quick clicks comes as a double click only (see TacControl>>initialize): it is a click on a cell like any other."
 
 	super initialize.
 	cellAction := [ :cell |  ].
 	blastMarkers := OrderedCollection new.
 	noteTags := OrderedCollection new.
-	glowMarkers := OrderedCollection new
+	glowMarkers := OrderedCollection new.
+	self addEventHandlerOn: BlDoubleClickEvent do: [ :event | self clickAt: event localPosition ]
 ]
 
 { #category : 'effects' }

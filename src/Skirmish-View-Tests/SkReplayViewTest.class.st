@@ -269,7 +269,7 @@ SkReplayViewTest >> testRunPlaysTheRecordToItsEnd [
 
 { #category : 'tests' }
 SkReplayViewTest >> testSightShowsWhatATeamSeesInFog [
-	"Sight shows all, then what red sees, then blue, then all again, and the sight shown stays as the replay steps. A match without fog has no Sight."
+	"Sight shows all, or what one team sees, which stays as the replay steps. A match without fog has no Sight."
 
 	| view |
 	view := self pausedViewOf: (SkMatch
@@ -277,20 +277,21 @@ SkReplayViewTest >> testSightShowsWhatATeamSeesInFog [
 			         blue: SkTeam phalanx
 			         on: SkArenaMap fen
 			         withFog: true) play replay.
-	self assert: view bar controlNames last equals: 'Sight: all'.
+	self assert: (self chosenIn: view bar) equals: #( 'Sight: all' ).
 	self assert: view board map viewer isNil.
-	self press: 'Sight: all' in: view bar.
+	self choose: 'Sight: red' at: 1 in: view bar.
 	self assert: view board map viewer equals: #red.
 	self press: 'Step' in: view bar.
+	self assert: (self chosenIn: view bar) equals: #( 'Sight: red' ).
 	self assert: view board map viewer equals: #red.
 	self assert: (self veilsOn: view board) > 0.
-	self press: 'Sight: red' in: view bar.
+	self choose: 'Sight: blue' at: 1 in: view bar.
 	self assert: view board map viewer equals: #blue.
-	self press: 'Sight: blue' in: view bar.
+	self choose: 'Sight: all' at: 1 in: view bar.
 	self assert: view board map viewer isNil.
 	self assert: (self veilsOn: view board) equals: 0.
-	(self pausedViewOf: (SkMatch red: SkTeam recruits blue: SkTeam phalanx on: SkArenaMap fen) play replay) bar controlNames do: [
-		:each | self deny: (each beginsWith: 'Sight') ]
+	view := self pausedViewOf: (SkMatch red: SkTeam recruits blue: SkTeam phalanx on: SkArenaMap fen) play replay.
+	self assertEmpty: (self dropdownsIn: view bar)
 ]
 
 { #category : 'tests' }

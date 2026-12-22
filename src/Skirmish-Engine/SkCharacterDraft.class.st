@@ -55,6 +55,12 @@ SkCharacterDraft >> aiClass [
 	^ aiClass
 ]
 
+{ #category : 'editing' }
+SkCharacterDraft >> aiClass: anAIClass [
+
+	aiClass := anAIClass
+]
+
 { #category : 'accessing' }
 SkCharacterDraft >> build [
 
@@ -136,24 +142,6 @@ SkCharacterDraft >> name [
 SkCharacterDraft >> name: aString [
 
 	name := aString
-]
-
-{ #category : 'editing' }
-SkCharacterDraft >> nextAI [
-	"Take the AI after mine among every AI of the image."
-
-	| all |
-	all := SkAI all.
-	aiClass := all at: (all indexOf: aiClass) \\ all size + 1
-]
-
-{ #category : 'editing' }
-SkCharacterDraft >> nextKit [
-	"Become a character of the kit after mine, with its standard build."
-
-	| kits |
-	kits := SkKit all.
-	self takeKit: (kits at: (kits findFirst: [ :each | each name = kitName ]) \\ kits size + 1)
 ]
 
 { #category : 'testing' }

@@ -3,7 +3,9 @@ I am the game: a window that shows the menu, the story, the puzzles, a challenge
 
 	SkGameView open
 
-The menu offers the arena (two teams, a map, and fog or not, to watch or play), the story and the puzzles, the challenges, a tournament of every team, and the AIs: New AI makes one from a template and opens it in the system browser. I keep, while I am open, the choices made in the arena, the AI chosen for each fighter of each challenge and mission, and what the last AI tried on the puzzles solves. How far the player got is in SkProgress default, which outlives me.
+The menu offers the arena (two teams and a map, each chosen from a list, and fog or not, to watch or play), the story and the puzzles, the challenges, a tournament of every team, and the AIs: New AI makes one from a template, and Browse opens the code of any. Code opens in Pharo's window, which comes before mine (see TacPharoWindow).
+
+I keep, while I am open, the choices made in the arena, the AI chosen for each fighter of each challenge and mission, what the last AI tried on the puzzles solves, and how far the menu was scrolled. How far the player got is in SkProgress default, which outlives me.
 "
 Class {
 	#name : 'SkGameView',
@@ -19,7 +21,9 @@ Class {
 		'newTeamsClass',
 		'job',
 		'puzzleAI',
-		'solvedByAI'
+		'solvedByAI',
+		'menu',
+		'shownAI'
 	],
 	#category : 'Skirmish-View',
 	#package : 'Skirmish-View'
@@ -150,7 +154,8 @@ SkGameView >> initialize [
 	aiChoices := Dictionary new.
 	arenaChoices := Dictionary new.
 	puzzleAI := SkTacticianAI.
-	browseAction := [ :aClass | aClass browse ].
+	shownAI := SkTacticianAI.
+	browseAction := [ :aClass | TacPharoWindow open: [ aClass browse ] ].
 	opening := [ :window | window open ].
 	newAIsPackage := self class packageOfNewAIs.
 	newTeamsClass := self class classOfNewTeams.
@@ -203,23 +208,38 @@ SkGameView >> lookForDecidingTurnsOf: aReport backTo: aLink [
 		then: [ :result | self showReport: aReport backTo: aLink ]
 ]
 
+{ #category : 'private' }
+SkGameView >> matchChosenAmong: someTeams on: someMaps [
+	"The match the arena's choices make now. The first two teams, on the first map, without fog, until others are chosen."
+
+	^ SkMatch
+		  red: (self chosen: #red among: someTeams else: 1)
+		  blue: (self chosen: #blue among: someTeams else: (2 min: someTeams size))
+		  on: (self chosen: #map among: someMaps else: 1)
+		  withFog: (arenaChoices at: #fog ifAbsent: [ false ])
+]
+
 { #category : 'actions' }
 SkGameView >> newAI [
-	"Make an AI from the template, open its code, and show the menu, which lists it."
+	"Make an AI from the template, open its code, and show the menu, which now has it chosen in its list of AIs."
 
-	browseAction value: (SkAI newAIIn: newAIsPackage).
+	shownAI := SkAI newAIIn: newAIsPackage.
+	browseAction value: shownAI.
 	self showMenu
 ]
 
 { #category : 'building' }
 SkGameView >> newAIsSection [
-	"New AI, which makes one and opens it; Browse, which opens the API; and the AIs in the image."
+	"New AI, which makes one and opens it, and Browse the API, which opens what an AI plays through; then the AIs in the image, and Browse, which opens the one chosen."
 
 	^ self newSection: 'AIs' with: {
 			  (self newRow: {
 					   (TacButton label: 'New AI' do: [ self newAI ]).
-					   (TacButton label: 'Browse the API' do: [ browseAction value: SkTurn ]) }).
-			  (self newNote: 'In the image: ' , (', ' join: (SkAI all collect: [ :each | each name ]))) }
+					   (TacButton label: 'Browse the API' do: [ browseAction value: SkTurn ]).
+					   (self newNote: 'Code opens in Pharo''s window.') }).
+			  (self newRow: {
+					   (SkChoices ai: shownAI whenChosenDo: [ :aClass | shownAI := aClass ]).
+					   (TacButton label: 'Browse' do: [ browseAction value: shownAI ]) }) }
 ]
 
 { #category : 'building' }
@@ -242,7 +262,10 @@ SkGameView >> newBarWith: aCollectionOfButtons [
 	"The bar above a fight or a screen: a button back to the menu, then aCollectionOfButtons."
 
 	^ BlElement new
-		  layout: (BlLinearLayout horizontal cellSpacing: 8);
+		  layout: (BlLinearLayout horizontal
+				   cellSpacing: 8;
+				   alignCenterLeft;
+				   yourself);
 		  padding: (BlInsets all: 6);
 		  constraintsDo: [ :c |
 				  c horizontal matchParent.
@@ -261,27 +284,6 @@ SkGameView >> newChallengesSection [
 						   ((SkBattlePanel newLabel: each name) constraintsDo: [ :c | c horizontal exact: 200 ]).
 						   (TacButton label: 'Try' do: [ self tryChallenge: each ]).
 						   (self newNote: (self progressIn: each)) } ])
-]
-
-{ #category : 'building' }
-SkGameView >> newChoiceOf: aKey as: aChoice among: someChoices [
-	"A button showing aChoice; a click chooses the next of someChoices for aKey."
-
-	^ TacButton label: aChoice name do: [
-			  arenaChoices at: aKey put: (someChoices at: (someChoices indexOf: aChoice) \\ someChoices size + 1) name.
-			  self showMenu ]
-]
-
-{ #category : 'puzzles' }
-SkGameView >> newChoiceOfPuzzleAI [
-	"A button with the AI to try on the puzzles; a click chooses the next AI of the image."
-
-	| all |
-	^ TacButton label: puzzleAI name do: [
-			  all := SkAI all.
-			  puzzleAI := all at: (all indexOf: puzzleAI) \\ all size + 1.
-			  solvedByAI := nil.
-			  self showPuzzles ]
 ]
 
 { #category : 'building' }
@@ -310,32 +312,22 @@ SkGameView >> newLadderSectionOf: teams maps: maps [
 
 { #category : 'building' }
 SkGameView >> newMatchRowAmong: someTeams on: someMaps [
-	"Buttons to choose the red team, the blue team and the map, each click showing the next choice, and to turn fog on or off; then Watch, Play red and Play blue."
+	"The lists of teams for each side and of maps, and fog or not; then Watch, Play red and Play blue, with what is chosen by then."
 
-	| hasFog match |
-	hasFog := arenaChoices at: #fog ifAbsent: [ false ].
-	match := SkMatch
-		         red: (self chosen: #red among: someTeams else: 1)
-		         blue: (self chosen: #blue among: someTeams else: (2 min: someTeams size))
-		         on: (self chosen: #map among: someMaps else: 1)
-		         withFog: hasFog.
+	| choice match |
+	choice := self matchChosenAmong: someTeams on: someMaps.
+	match := [ self matchChosenAmong: someTeams on: someMaps ].
 	^ self newRow: {
 			  (SkBattlePanel newLabel: 'Red').
-			  (self newChoiceOf: #red as: match red among: someTeams).
+			  (SkChoices team: choice red among: someTeams whenChosenDo: [ :aTeam | arenaChoices at: #red put: aTeam name ]).
 			  (SkBattlePanel newLabel: 'Blue').
-			  (self newChoiceOf: #blue as: match blue among: someTeams).
+			  (SkChoices team: choice blue among: someTeams whenChosenDo: [ :aTeam | arenaChoices at: #blue put: aTeam name ]).
 			  (SkBattlePanel newLabel: 'Map').
-			  (self newChoiceOf: #map as: match map among: someMaps).
-			  (TacButton
-				   label: (hasFog
-						    ifTrue: [ 'Fog: on' ]
-						    ifFalse: [ 'Fog: off' ])
-				   do: [
-						   arenaChoices at: #fog put: hasFog not.
-						   self showMenu ]).
-			  (TacButton label: 'Watch' do: [ self watch: match ]).
-			  (TacButton label: 'Play red' do: [ self play: #red in: match ]).
-			  (TacButton label: 'Play blue' do: [ self play: #blue in: match ]) }
+			  (SkChoices map: choice map among: someMaps whenChosenDo: [ :aMap | arenaChoices at: #map put: aMap name ]).
+			  (TacCheckbox label: 'Fog' isOn: choice hasFog whenChangedDo: [ :isOn | arenaChoices at: #fog put: isOn ]).
+			  (TacButton label: 'Watch' do: [ self watch: match value ]).
+			  (TacButton label: 'Play red' do: [ self play: #red in: match value ]).
+			  (TacButton label: 'Play blue' do: [ self play: #blue in: match value ]) }
 ]
 
 { #category : 'building' }
@@ -434,14 +426,14 @@ SkGameView >> newRowOfPuzzle: aPuzzle [
 SkGameView >> newScreen: someElements [
 	"A screen of someElements, one under the other. It scrolls, as it may grow longer than the window."
 
-	^ (BlElement new
-		   layout: (BlLinearLayout vertical cellSpacing: 16);
-		   padding: (BlInsets all: 40);
-		   constraintsDo: [ :c |
-				   c horizontal matchParent.
-				   c vertical fitContent ];
-		   addChildren: someElements;
-		   yourself) asScrollableElement
+	^ TacScrollPane on: (BlElement new
+			   layout: (BlLinearLayout vertical cellSpacing: 16);
+			   padding: (BlInsets all: 40);
+			   constraintsDo: [ :c |
+					   c horizontal matchParent.
+					   c vertical fitContent ];
+			   addChildren: someElements;
+			   yourself)
 ]
 
 { #category : 'building' }
@@ -829,20 +821,22 @@ SkGameView >> showBuilderOf: aDraft [
 	self
 		removeChildren;
 		addChild: (self newBarWith: #(  ));
-		addChild: ((SkTeamBuilder on: aDraft) asScrollableElement constraintsDo: [ :c |
-						 c horizontal matchParent.
-						 c vertical matchParent ])
+		addChild: (TacScrollPane on: (SkTeamBuilder on: aDraft))
 ]
 
 { #category : 'showing' }
 SkGameView >> showMenu [
-	"Show the menu. A job running stops."
+	"Show the menu, scrolled as it was when the person left it. A job running stops."
 
+	| offset |
+	offset := menu ifNil: [ 0 ] ifNotNil: [ :old | old offset ].
 	self stopJob.
 	battleView := nil.
+	menu := self newMenu.
+	menu startAt: offset.
 	self
 		removeChildren;
-		addChild: self newMenu
+		addChild: menu
 ]
 
 { #category : 'story' }
@@ -860,25 +854,27 @@ SkGameView >> showMission: aMission [
 
 { #category : 'puzzles' }
 SkGameView >> showPuzzles [
-	"The puzzles, easiest first, and which are solved, by hand or by the AI last tried on them all."
+	"An AI to try on every puzzle; then the puzzles, easiest first, and which are solved, by hand or by the AI last tried."
 
-	| puzzles ai |
+	| puzzles |
 	puzzles := SkPuzzle all.
-	ai := self newRow: {
-			      self newChoiceOfPuzzleAI.
-			      (TacButton label: 'Try it on all' do: [ self tryAIOnPuzzles ]).
-			      (self newNote:
-				       (solvedByAI ifNil: [ 'See how many puzzles one AI solves, when it plays every fighter.' ] ifNotNil: [ :solved |
-						        '{1} solves {2} of {3}' format: {
-								        puzzleAI name.
-								        solved size.
-								        puzzles size } ])) }.
 	self
 		showScreen: {
 				(self newTitle: 'Puzzles').
 				(self newNote: 'Win before the round ends. Your fighters all play first, and you can start over as often as you like.').
-				(self newSection: 'By hand' with: (puzzles collect: [ :each | self newRowOfPuzzle: each ])).
-				(self newSection: 'With an AI' with: { ai }) }
+				(self newRow: {
+						 (SkBattlePanel newLabel: 'Or have an AI play them all').
+						 (SkChoices ai: puzzleAI whenChosenDo: [ :aClass |
+								  puzzleAI := aClass.
+								  solvedByAI := nil.
+								  self showPuzzles ]).
+						 (TacButton label: 'Try it on all' do: [ self tryAIOnPuzzles ]).
+						 (self newNote: (solvedByAI ifNil: [ '' ] ifNotNil: [ :solved |
+									   '{1} solves {2} of {3}' format: {
+											   puzzleAI name.
+											   solved size.
+											   puzzles size } ])) }).
+				(self newSection: 'By hand' with: (puzzles collect: [ :each | self newRowOfPuzzle: each ])) }
 		bar: #(  )
 ]
 

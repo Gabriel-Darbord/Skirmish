@@ -73,6 +73,22 @@ SkViewTestCase >> buttonsIn: anElement [
 ]
 
 { #category : 'helpers' }
+SkViewTestCase >> choose: aName at: anIndex in: anElement [
+	"Choose aName in the dropdown at anIndex among those of anElement, as a click on it in the list does."
+
+	| dropdown |
+	dropdown := (self dropdownsIn: anElement) at: anIndex.
+	dropdown choose: (dropdown choices detect: [ :each | (dropdown nameOf: each) = aName ])
+]
+
+{ #category : 'helpers' }
+SkViewTestCase >> chosenIn: anElement [
+	"The name of what each dropdown of anElement shows."
+
+	^ (self dropdownsIn: anElement) collect: [ :each | each label ] as: Array
+]
+
+{ #category : 'helpers' }
 SkViewTestCase >> classOfTeams [
 	"Where a test has the team builder save new teams."
 
@@ -83,6 +99,12 @@ SkViewTestCase >> classOfTeams [
 SkViewTestCase >> colorOf: aTextElement [
 
 	^ ((aTextElement text attributesAt: 1) detect: [ :each | each isKindOf: BlTextForegroundAttribute ]) paint
+]
+
+{ #category : 'helpers' }
+SkViewTestCase >> dropdownsIn: anElement [
+
+	^ (anElement allChildrenBreadthFirstSelect: [ :each | each isKindOf: TacDropdown ]) asArray
 ]
 
 { #category : 'fixtures' }

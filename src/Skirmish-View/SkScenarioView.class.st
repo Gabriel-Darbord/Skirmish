@@ -1,5 +1,5 @@
 "
-I show a challenge or a mission before it starts: its briefing, what to do, its goals, how far the player got, and a row for each fighter of the player's team, with the AI that would play it. A click on the AI changes it to the next AI of the image; Browse opens its code.
+I show a challenge or a mission before it starts: its briefing, what to do, its goals, how far the player got, and a row for each fighter of the player's team, with the list of AIs, the one that would play it chosen, and Browse, which opens its code.
 
 The AIs are in the dictionary I am given, by fighter name: I change it in place.
 "
@@ -10,8 +10,7 @@ Class {
 		'scenario',
 		'ais',
 		'browseAction',
-		'summary',
-		'rows'
+		'summary'
 	],
 	#category : 'Skirmish-View',
 	#package : 'Skirmish-View'
@@ -44,18 +43,7 @@ SkScenarioView >> build [
 	scenario orders ifNotEmpty: [ :orders | self addChild: (self label: 'Orders: ' , (', ' join: orders) , '.') ].
 	self
 		addChild: (self note: self goalsLine);
-		addChild: rows.
-	self showRows
-]
-
-{ #category : 'actions' }
-SkScenarioView >> giveNextAITo: aName [
-	"Give the fighter named aName the AI that comes after its own among every AI of the image."
-
-	| all |
-	all := SkAI all.
-	ais at: aName put: (all at: (all indexOf: (ais at: aName)) \\ all size + 1).
-	self showRows
+		addChild: (self column: (scenario fighters collect: [ :each | self newRowOf: each ]))
 ]
 
 { #category : 'building' }
@@ -71,7 +59,6 @@ SkScenarioView >> initialize [
 
 	super initialize.
 	browseAction := [ :aClass |  ].
-	rows := self column: #(  ).
 	self
 		layout: (BlLinearLayout vertical cellSpacing: 16);
 		constraintsDo: [ :c |
@@ -81,16 +68,16 @@ SkScenarioView >> initialize [
 
 { #category : 'building' }
 SkScenarioView >> newRowOf: aFighter [
-	"Its name and team, its kit if it has one, its AI, and Browse."
+	"Its name and team, the list of AIs, Browse, which opens the code of the one chosen, and its kit and spells."
 
-	| aiClass |
-	aiClass := ais at: aFighter name.
+	| name |
+	name := aFighter name.
 	^ self row: {
 			  ((self label: ('{1} ({2})' format: {
-						     aFighter name.
+						     name.
 						     aFighter team })) constraintsDo: [ :c | c horizontal exact: 120 ]).
-			  (TacButton label: aiClass name do: [ self giveNextAITo: aFighter name ]).
-			  (TacButton label: 'Browse' do: [ browseAction value: aiClass ]).
+			  (SkChoices ai: (ais at: name) whenChosenDo: [ :aClass | ais at: name put: aClass ]).
+			  (TacButton label: 'Browse' do: [ browseAction value: (ais at: name) ]).
 			  (self note: ('{1}: {2}' format: {
 						    aFighter kind.
 						    (', ' join: (aFighter spells collect: [ :spell | spell name ])) })) }
@@ -103,14 +90,6 @@ SkScenarioView >> setScenario: aScenario ais: aDictionary summary: aString [
 	ais := aDictionary.
 	summary := aString.
 	self build
-]
-
-{ #category : 'building' }
-SkScenarioView >> showRows [
-
-	rows
-		removeChildren;
-		addChildren: (scenario fighters collect: [ :each | self newRowOf: each ])
 ]
 
 { #category : 'actions' }

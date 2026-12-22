@@ -86,8 +86,9 @@ SkGameViewTest >> testAChallengeShowsThePlayersFightersAndTheirAIs [
 	self press: 'Try' in: (self menuRowOf: game named: 'Healer''s duty').
 	self assertCollection: (self labelsIn: game) includesAll: #( 'Ann (red)' 'Eve (red)' ).
 	self deny: ((self labelsIn: game) includes: 'Cid (blue)').
-	self assert: (self labelsOfButtonsIn: (self menuRowOf: game named: 'Ann (red)')) equals: #( 'SkBruteAI' 'Browse' ).
-	self assert: (self labelsOfButtonsIn: (self menuRowOf: game named: 'Eve (red)')) equals: #( 'SkIdleAI' 'Browse' )
+	#( 'Ann (red)' 'Eve (red)' ) with: #( 'SkBruteAI' 'SkIdleAI' ) do: [ :fighter :ai |
+			self assert: (self chosenIn: (self menuRowOf: game named: fighter)) equals: { ai }.
+			self assert: (self labelsOfButtonsIn: (self menuRowOf: game named: fighter)) equals: #( 'Browse' ) ]
 ]
 
 { #category : 'tests - challenges' }
@@ -108,44 +109,6 @@ SkGameViewTest >> testAChallengeWithADebuggedTurnDoesNotCount [
 	self
 		assert: view panel statusLines asArray
 		equals: #( 'Team blue wins in round 3' 'Missed: win' 'Missed: win by round 2' 'Not counted: the AIs changed during the fight.' )
-]
-
-{ #category : 'tests - arena' }
-SkGameViewTest >> testAClickOnAChoiceOfTheArenaShowsTheNext [
-
-	| game fighting row |
-	game := SkGameView new.
-	fighting := self fighting.
-	row := self menuRowOf: game named: 'Red'.
-	self assert: (self labelsOfButtonsIn: row) equals: {
-			fighting first name.
-			fighting second name.
-			SkArenaMap all first name.
-			'Fog: off'.
-			'Watch'.
-			'Play red'.
-			'Play blue' }.
-	self press: fighting first name in: row.
-	self press: SkArenaMap all first name in: (self menuRowOf: game named: 'Red').
-	self assert: ((self labelsOfButtonsIn: (self menuRowOf: game named: 'Red')) first: 3) equals: {
-			fighting second name.
-			fighting second name.
-			SkArenaMap all second name }
-]
-
-{ #category : 'tests - challenges' }
-SkGameViewTest >> testAClickOnAnAIShowsTheNextAndItLastsUntilTheGameCloses [
-
-	| game all next |
-	game := SkGameView new.
-	all := SkAI all.
-	next := all at: (all indexOf: SkIdleAI) \\ all size + 1.
-	self press: 'Try' in: (self menuRowOf: game named: 'First orders').
-	self press: 'SkIdleAI' in: game.
-	self assert: (self labelsOfButtonsIn: (self menuRowOf: game named: 'Ann (red)')) first equals: next name.
-	self press: 'Menu' in: game.
-	self press: 'Try' in: (self menuRowOf: game named: 'First orders').
-	self assert: (self labelsOfButtonsIn: (self menuRowOf: game named: 'Ann (red)')) first equals: next name
 ]
 
 { #category : 'tests - windows' }
@@ -304,7 +267,21 @@ SkGameViewTest >> testATournamentShowsTheStandingsThenEachMatchToWatch [
 ]
 
 { #category : 'tests - challenges' }
+SkGameViewTest >> testAnAIChosenForAFighterLastsUntilTheGameCloses [
+
+	| game |
+	game := SkGameView new.
+	self press: 'Try' in: (self menuRowOf: game named: 'First orders').
+	self choose: 'SkBruteAI' at: 1 in: (self menuRowOf: game named: 'Ann (red)').
+	self assert: (game aisOf: (SkChallenge named: 'First orders')) equals: { ('Ann' -> SkBruteAI) } asDictionary.
+	self press: 'Menu' in: game.
+	self press: 'Try' in: (self menuRowOf: game named: 'First orders').
+	self assert: (self chosenIn: (self menuRowOf: game named: 'Ann (red)')) equals: #( 'SkBruteAI' )
+]
+
+{ #category : 'tests - challenges' }
 SkGameViewTest >> testBrowseOpensTheCodeOfTheFightersAI [
+	"That of the AI chosen now, and not when the screen was shown."
 
 	| game browsed |
 	game := SkGameView new.
@@ -312,23 +289,26 @@ SkGameViewTest >> testBrowseOpensTheCodeOfTheFightersAI [
 	self press: 'Try' in: (self menuRowOf: game named: 'First orders').
 	self press: 'Browse' in: game.
 	self assert: browsed equals: SkIdleAI.
-	self press: 'Menu' in: game.
-	self press: 'Browse the API' in: game.
-	self assert: browsed equals: SkTurn
+	self choose: 'SkMageAI' at: 1 in: game.
+	self press: 'Browse' in: game.
+	self assert: browsed equals: SkMageAI
 ]
 
 { #category : 'tests - arena' }
 SkGameViewTest >> testFogIsOffUntilTheMenuTurnsItOn [
 
-	| game |
+	| game checkbox |
+	checkbox := [ ((self menuRowOf: game named: 'Red') allChildrenBreadthFirstSelect: [ :each | each isKindOf: TacCheckbox ]) first ].
 	game := SkGameView new.
 	self press: 'Watch' in: (self menuRowOf: game named: 'Red').
 	self deny: game battleView battle terrain hasFog.
 	game showMenu.
-	self press: 'Fog: off' in: (self menuRowOf: game named: 'Red').
-	self assert: ((self labelsOfButtonsIn: (self menuRowOf: game named: 'Red')) includes: 'Fog: on').
+	self deny: checkbox value isOn.
+	checkbox value dispatchEvent: BlClickEvent new.
 	self press: 'Watch' in: (self menuRowOf: game named: 'Red').
-	self assert: game battleView battle terrain hasFog
+	self assert: game battleView battle terrain hasFog.
+	game showMenu.
+	self assert: checkbox value isOn
 ]
 
 { #category : 'tests - jobs' }
@@ -391,6 +371,7 @@ SkGameViewTest >> testMenuStopsAJob [
 
 { #category : 'tests - AIs' }
 SkGameViewTest >> testNewAIMakesOneThatPlaysAndOpensIt [
+	"The menu then has it chosen in its list of AIs."
 
 	| game browsed |
 	game := SkGameView new.
@@ -401,9 +382,8 @@ SkGameViewTest >> testNewAIMakesOneThatPlaysAndOpensIt [
 		self assert: (browsed inheritsFrom: SkAI).
 		self assert: browsed package name equals: 'Skirmish-Test-NewAIs'.
 		self assert: (SkAI all includes: browsed).
-		self assert:
-			((self labelsIn: game) anySatisfy: [ :each | (each beginsWith: 'In the image: ') and: [ each includesSubstring: browsed name ] ]) ]
-		ensure: [ SkEngineTestCase removePackageNamed: 'Skirmish-Test-NewAIs' ]
+		self assert: (self chosenIn: (self section: 'AIs' of: game)) equals: { browsed name } ] ensure: [
+		SkEngineTestCase removePackageNamed: 'Skirmish-Test-NewAIs' ]
 ]
 
 { #category : 'tests - menu' }
@@ -472,6 +452,30 @@ SkGameViewTest >> testRatingATeamShowsWhereItStandsAndEachMatch [
 	self assert: game battleView battle isOver
 ]
 
+{ #category : 'tests - arena' }
+SkGameViewTest >> testTheArenaFightsTheTeamsAndTheMapChosenInItsLists [
+
+	| game fighting maps row |
+	game := SkGameView new.
+	fighting := self fighting.
+	maps := SkArenaMap all select: [ :each | each canBeFoughtOn ].
+	row := self menuRowOf: game named: 'Red'.
+	self assert: (self chosenIn: row) equals: {
+			fighting first name.
+			fighting second name.
+			maps first name }.
+	self assert: (self labelsOfButtonsIn: row) equals: #( 'Watch' 'Play red' 'Play blue' ).
+	self assert: (self dropdownsIn: row) first names equals: (fighting collect: [ :each | each name ]).
+	self choose: 'Trio' at: 1 in: row.
+	self choose: 'Brawlers' at: 2 in: row.
+	self choose: 'Glade' at: 3 in: row.
+	self assert: (self chosenIn: row) equals: #( 'Trio' 'Brawlers' 'Glade' ).
+	self press: 'Watch' in: row.
+	self assert: ((self labelsIn: game) includes: 'Trio vs Brawlers on Glade').
+	self press: 'Menu' in: game.
+	self assert: (self chosenIn: (self menuRowOf: game named: 'Red')) equals: #( 'Trio' 'Brawlers' 'Glade' )
+]
+
 { #category : 'tests - menu' }
 SkGameViewTest >> testTheGamesOwnTeamsCannotBeEditedInTheBuilder [
 
@@ -511,6 +515,25 @@ SkGameViewTest >> testTheLogOfAWatchedMatchStartsWithItsDraft [
 	self assert: view panel logLines first equals: 'Trio bans Rune'.
 	self press: 'First' in: view bar.
 	self assert: (view panel logLines first: 2) asArray equals: #( 'Trio bans Rune' 'Guild fields Isa, Olm, Birk' )
+]
+
+{ #category : 'tests - menu' }
+SkGameViewTest >> testTheMenuComesBackWhereItWasLeft [
+
+	| game pane offset |
+	game := SkGameView new.
+	space extent: 1000 @ 500.
+	space root addChild: game.
+	space settle.
+	pane := [ (game allChildrenBreadthFirstSelect: [ :each | each isKindOf: TacScrollPane ]) first ].
+	pane value scrollTo: 200.
+	offset := pane value offset.
+	self assert: offset equals: 200.
+	self press: 'Story' in: game.
+	space settle.
+	self press: 'Menu' in: game.
+	space settle.
+	self assert: pane value offset equals: offset
 ]
 
 { #category : 'tests - arena' }
@@ -559,10 +582,21 @@ SkGameViewTest >> testTheMenuOffersTheArenaATournamentTheChallengesAndTheAIs [
 	self assertCollection: (self labelsIn: game) includesAll: #( 'Arena' 'Teams' 'Tournament' 'Challenges' 'AIs' 'First orders' ).
 	self
 		assertCollection: (self labelsOfButtonsIn: game)
-		includesAll: #( 'Watch' 'Play red' 'Play blue' 'New team' 'Run' 'Try' 'New AI' 'Browse the API' ).
-	self
-		assertCollection: (self labelsIn: game)
-		includesAll: { ('In the image: ' , (', ' join: (SkAI all collect: [ :each | each name ]))) }
+		includesAll: #( 'Watch' 'Play red' 'Play blue' 'New team' 'Run' 'Try' 'New AI' 'Browse the API' 'Browse' ).
+	self assert: (self dropdownsIn: (self section: 'AIs' of: game)) first names equals: (SkAI all collect: [ :each | each name ])
+]
+
+{ #category : 'tests - AIs' }
+SkGameViewTest >> testTheMenuOpensTheAPIAndAnyAI [
+
+	| game browsed |
+	game := SkGameView new.
+	game whenBrowsingDo: [ :aClass | browsed := aClass ].
+	self press: 'Browse the API' in: game.
+	self assert: browsed equals: SkTurn.
+	self choose: 'SkKiterAI' at: 1 in: (self section: 'AIs' of: game).
+	self press: 'Browse' in: (self section: 'AIs' of: game).
+	self assert: browsed equals: SkKiterAI
 ]
 
 { #category : 'tests - menu' }

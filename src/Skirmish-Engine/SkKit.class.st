@@ -752,3 +752,14 @@ SkKit >> standardBuild: aBuild [
 
 	standardBuild := aBuild
 ]
+
+{ #category : 'accessing' }
+SkKit >> summary [
+	"What a character of mine starts from and the spells to pick from, in short: 'HP 20, initiative 6, MP 3; Strike, Crush'."
+
+	^ 'HP {1}, initiative {2}, MP {3}; {4}' format: {
+			  maxHp.
+			  initiative.
+			  maxMp.
+			  (', ' join: (spells collect: [ :each | each name ])) }
+]

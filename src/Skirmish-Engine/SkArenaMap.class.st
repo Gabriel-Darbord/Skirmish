@@ -472,6 +472,22 @@ SkArenaMap >> startsOf: aSide [
 ]
 
 { #category : 'accessing' }
+SkArenaMap >> summary [
+	"My size, my biome and my beacons, in short: '9 by 7 cells, marsh, 1 beacon'. Only for a map that can be fought on."
+
+	^ '{1} by {2} cells, {3}{4}' format: {
+			  rows first size.
+			  rows size.
+			  biome.
+			  (beacons isEmpty
+				   ifTrue: [ '' ]
+				   ifFalse: [
+						   ', ' , beacons size printString , (beacons size = 1
+							    ifTrue: [ ' beacon' ]
+							    ifFalse: [ ' beacons' ]) ]) }
+]
+
+{ #category : 'accessing' }
 SkArenaMap >> terrain [
 	"A new terrain each time, without fog: a battle makes its own read-only."
 

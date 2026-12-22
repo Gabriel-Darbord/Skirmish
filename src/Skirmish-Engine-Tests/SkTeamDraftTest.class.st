@@ -159,18 +159,6 @@ SkTeamDraftTest >> testANewDraftIsATeamThatCanFightUnderAFreeName [
 ]
 
 { #category : 'tests' }
-SkTeamDraftTest >> testANewKitComesWithItsStandardBuildAndTheLastLeadsToTheFirst [
-
-	| kara |
-	kara := self warrior.
-	kara nextKit.
-	self assert: kara kitName equals: 'Mage'.
-	self assert: kara spellNames equals: SkKit mage standardBuild spellNames.
-	SkKit all size - 1 timesRepeat: [ kara nextKit ].
-	self assert: kara kitName equals: 'Warrior'
-]
-
-{ #category : 'tests' }
 SkTeamDraftTest >> testARemovedAIOrCoachIsNotSaved [
 	"Their names would be left undeclared in the method. The draft stays unsaved, and saves once others are chosen."
 
@@ -182,7 +170,7 @@ SkTeamDraftTest >> testARemovedAIOrCoachIsNotSaved [
 	coach := (SkCoach << #SkTestRemovedCoach)
 		         package: self teamsPackageName;
 		         install.
-	[ draft characters first aiClass = ai ] whileFalse: [ draft characters first nextAI ].
+	draft characters first aiClass: ai.
 	draft coach: coach.
 	self assertEmpty: draft problems.
 	self class
@@ -193,8 +181,8 @@ SkTeamDraftTest >> testARemovedAIOrCoachIsNotSaved [
 	self assert: (draft problems second beginsWith: 'Kara has no AI: ').
 	self should: [ draft save ] raise: Error.
 	self deny: draft isSaved.
-	draft nextCoach.
-	draft characters first nextAI.
+	draft coach: SkCoach.
+	draft characters first aiClass: SkBruteAI.
 	self assertEmpty: draft problems.
 	draft save.
 	self assert: draft isSaved
@@ -208,7 +196,7 @@ SkTeamDraftTest >> testASavedDraftSavesBackInItsMethodEvenRenamed [
 	draft name: 'Night watch'.
 	draft save.
 	draft name: 'Night owls'.
-	draft characters first nextKit.
+	draft characters first takeKit: SkKit mage.
 	draft save.
 	self assert: self teamsClass class selectors asArray equals: #( #nightWatch ).
 	self assert: (self teamOf: #nightWatch) name equals: 'Night owls'.
@@ -240,6 +228,16 @@ SkTeamDraftTest >> testATeamWhoseClassWasRemovedIsNotSaved [
 ]
 
 { #category : 'tests' }
+SkTeamDraftTest >> testAnotherKitComesWithItsStandardBuild [
+
+	| kara |
+	kara := self warrior.
+	kara takeKit: SkKit mage.
+	self assert: kara kitName equals: 'Mage'.
+	self assert: kara spellNames equals: SkKit mage standardBuild spellNames
+]
+
+{ #category : 'tests' }
 SkTeamDraftTest >> testEditingATeamKeepsItsChoicesAndItsMethod [
 
 	| draft kara edited |
@@ -251,7 +249,7 @@ SkTeamDraftTest >> testEditingATeamKeepsItsChoicesAndItsMethod [
 		raise: #agility;
 		toggle: 'Strike';
 		toggle: 'Crush';
-		nextAI.
+		aiClass: SkBruteAI.
 	draft save.
 	edited := SkTeamDraft editing: (self teamOf: #nightWatch).
 	self assert: (self descriptionsOf: edited team) equals: (self descriptionsOf: draft team).
@@ -348,9 +346,7 @@ SkTeamDraftTest >> testTheReservesAndTheCoachAreSavedWithTheTeam [
 	edited := SkTeamDraft editing: (self teamOf: #nightWatch).
 	self assert: edited coach equals: SkTrialCoach.
 	self assert: (self descriptionsOf: edited team) equals: (self descriptionsOf: draft team).
-	self deny: edited rewritesCode.
-	SkCoach all size timesRepeat: [ edited nextCoach ].
-	self assert: edited coach equals: SkTrialCoach
+	self deny: edited rewritesCode
 ]
 
 { #category : 'tests' }

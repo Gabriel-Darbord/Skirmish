@@ -144,16 +144,19 @@ SkStoryViewTest >> testAPuzzleStartsOverAtAnyTime [
 
 { #category : 'tests' }
 SkStoryViewTest >> testAnAITriesEveryPuzzle [
+	"Another AI chosen, what the last one solved shows no more."
 
-	| game |
+	| game verdict |
 	game := SkGameView new.
 	game showPuzzles.
-	self press: 'SkTacticianAI' in: game.
-	self deny: ((self labelsOfButtonsIn: game) includes: 'SkTacticianAI').
-	[ (self labelsOfButtonsIn: game) includes: 'SkIdleAI' ] whileFalse: [
-		self press: ((self labelsOfButtonsIn: game) detect: [ :each | SkAI all anySatisfy: [ :ai | ai name = each ] ]) in: game ].
+	self assert: (self chosenIn: game) equals: #( 'SkTacticianAI' ).
+	self choose: 'SkIdleAI' at: 1 in: game.
 	self press: 'Try it on all' in: game.
-	self assert: ((self labelsIn: game) includes: ('SkIdleAI solves 0 of {1}' format: { SkPuzzle all size }))
+	verdict := 'SkIdleAI solves 0 of {1}' format: { SkPuzzle all size }.
+	self assert: ((self labelsIn: game) includes: verdict).
+	self choose: 'SkBruteAI' at: 1 in: game.
+	self deny: ((self labelsIn: game) includes: verdict).
+	self assert: (self chosenIn: game) equals: #( 'SkBruteAI' )
 ]
 
 { #category : 'tests' }

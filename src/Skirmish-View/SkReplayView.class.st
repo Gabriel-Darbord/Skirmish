@@ -109,7 +109,7 @@ SkReplayView >> debugNextTurn [
 
 { #category : 'initialization' }
 SkReplayView >> debugTurnsWith: aBlock [
-	"Debug a turn with aBlock, which plays it in the AI's process, given the AI and the turn. By default it opens the debugger before the AI plays, and Debug shows only where a debugger can open: a headless image would quit instead. Tests give a block that opens none."
+	"Debug a turn with aBlock, which plays it in the AI's process, given the AI and the turn. By default it brings Pharo's window forward and opens the debugger there before the AI plays, and Debug shows only where a debugger can open: a headless image would quit instead. Tests give a block that opens none."
 
 	debugging := aBlock.
 	canDebug := true
@@ -155,7 +155,9 @@ SkReplayView >> initialize [
 	isHeld := false.
 	isStepping := false.
 	isOneRun := true.
-	debugging := [ :ai :aTurn | TacAIController debugTurnOf: ai with: aTurn ].
+	debugging := [ :ai :aTurn |
+		             TacPharoWindow toFront.
+		             TacAIController debugTurnOf: ai with: aTurn ].
 	canDebug := Smalltalk isInteractive
 ]
 
@@ -265,15 +267,22 @@ SkReplayView >> replay [
 
 { #category : 'controls' }
 SkReplayView >> replayActions [
-	"Once paused, Play on leaves the record here, and Debug plays the next turn in the debugger. On a map with fog, Sight shows what one team sees, or all, at any time."
+	"Once paused, Play on leaves the record here, and Debug plays the next turn in the debugger."
 
 	| actions |
 	actions := OrderedCollection new.
 	self canBranch ifTrue: [
 			isLive ifFalse: [ actions add: 'Play on' -> [ self playOn ] ].
 			canDebug ifTrue: [ actions add: 'Debug' -> [ self debugNextTurn ] ] ].
-	battle terrain hasFog ifTrue: [ actions add: self sightLabel -> [ self showNextSight ] ].
 	^ actions asArray
+]
+
+{ #category : 'controls' }
+SkReplayView >> replayControls [
+	"On a map with fog, whose sight to show, at any time: that of one team, or all."
+
+	battle terrain hasFog ifFalse: [ ^ #(  ) ].
+	^ { (SkChoices sight: viewer among: battle teams whenChosenDo: [ :aSideOrNil | self viewer: aSideOrNil ]) }
 ]
 
 { #category : 'controls' }
@@ -331,16 +340,6 @@ SkReplayView >> setReplay: aReplay battle: aBattle turn: anInteger live: aBoolea
 ]
 
 { #category : 'controls' }
-SkReplayView >> showNextSight [
-	"Show what the next team sees: all, then each team in turn, then all again."
-
-	| sights |
-	sights := { nil } , battle teams.
-	self viewer: (sights at: (sights indexOf: viewer) \\ sights size + 1).
-	self refreshBar
-]
-
-{ #category : 'controls' }
 SkReplayView >> showTurn: anInteger [
 	"Show the battle after anInteger turns of the record, rebuilt from it, and pause. Live, this leaves the AIs: the record of what they did stays. While a fighter slides, the jump waits for the slide's end: the slide still moves the fighter of the board shown now. A record that no longer fits the fight's start, as when a team changed since, says so in the log."
 
@@ -373,12 +372,6 @@ SkReplayView >> showTurn: anInteger thenHeld: wasHeld stepping: wasStepping [
 	isStepping := wasStepping.
 	(isHeld and: [ isStepping not ]) ifFalse: [ self playPending ].
 	self refreshBar
-]
-
-{ #category : 'controls' }
-SkReplayView >> sightLabel [
-
-	^ 'Sight: ' , (viewer ifNil: [ 'all' ])
 ]
 
 { #category : 'playing' }

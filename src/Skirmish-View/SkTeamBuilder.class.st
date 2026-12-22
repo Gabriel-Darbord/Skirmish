@@ -1,7 +1,7 @@
 "
-I am the team builder: I show an SkTeamDraft and change it. At the top, the team's name, Save, and what the team lacks to fight; under them, a card for each character: its figure and name, its kit and its AI, which a click changes to the next, what it would be in a fight, the spells of its kit to pick, and the points of its attributes.
+I am the team builder: I show an SkTeamDraft and change it. At the top, the team's name, its coach, Save, and what the team lacks to fight; under them, a card for each character: its figure and name, its class and its AI, each chosen from a list, what it would be in a fight, the spells of its kit to pick, and the points of its attributes.
 
-A click changes the draft and shows again the card it changed, and the status; typing in a name shows the status only, so that its field keeps the keyboard. Save writes the team's method (SkTeamDraft>>save).
+A choice changes the draft, and shows again the status, and the card if more of it changed; typing in a name shows the status only, so that its field keeps the keyboard. Save writes the team's method (SkTeamDraft>>save).
 
 	SkTeamBuilder on: (SkTeamDraft newIn: #MyTeams package: 'MyAIs')
 "
@@ -60,17 +60,6 @@ SkTeamBuilder >> addReserve [
 	draft addReserve.
 	saveLine := ''.
 	self fill
-]
-
-{ #category : 'building' }
-SkTeamBuilder >> button: aLabel of: aCharacterDraft do: aBlock [
-
-	^ self
-		  button: aLabel
-		  selected: false
-		  enabled: true
-		  of: aCharacterDraft
-		  do: aBlock
 ]
 
 { #category : 'building' }
@@ -137,7 +126,7 @@ SkTeamBuilder >> fixed: anElement width: aWidth [
 
 { #category : 'building' }
 SkTeamBuilder >> identityOf: aCharacterDraft [
-	"Its figure, its name, its kit and its AI, what it would be in a fight, and a button to take it out of a team that has reserves."
+	"Its figure, its name, the lists of classes and of AIs, what it would be in a fight, and a button to take it out of a team that has reserves. Another class shows its card again, as its spells and its points change with it."
 
 	| fighter |
 	fighter := aCharacterDraft fighter.
@@ -148,10 +137,14 @@ SkTeamBuilder >> identityOf: aCharacterDraft [
 					   self noteChange ]).
 			  (self row: {
 					   (self fixed: (self label: 'Class') width: 40).
-					   (self button: aCharacterDraft kitName of: aCharacterDraft do: [ aCharacterDraft nextKit ]) }).
+					   (SkChoices kit: aCharacterDraft kit whenChosenDo: [ :aKit |
+							    aCharacterDraft takeKit: aKit.
+							    self showCardOf: aCharacterDraft ]) }).
 			  (self row: {
 					   (self fixed: (self label: 'AI') width: 40).
-					   (self button: aCharacterDraft aiClass name of: aCharacterDraft do: [ aCharacterDraft nextAI ]) }).
+					   (SkChoices ai: aCharacterDraft aiClass whenChosenDo: [ :aClass |
+							    aCharacterDraft aiClass: aClass.
+							    self noteChange ]) }).
 			  (self note: ('HP {1}, initiative {2}, MP {3}' format: {
 						    fighter maxHp.
 						    fighter initiative.
@@ -189,7 +182,7 @@ SkTeamBuilder >> newFooter [
 
 { #category : 'building' }
 SkTeamBuilder >> newHeader [
-	"The team's name, its coach, which a click changes to the next, and Save."
+	"The team's name, the list of coaches, and Save."
 
 	^ self row: {
 			  (self label: 'Team').
@@ -197,16 +190,10 @@ SkTeamBuilder >> newHeader [
 					   draft name: aString.
 					   self noteChange ]).
 			  (self label: 'Coach').
-			  (TacButton label: draft coach name do: [ self nextCoach ]).
+			  (SkChoices coach: draft coach whenChosenDo: [ :aClass |
+					   draft coach: aClass.
+					   self noteChange ]).
 			  (TacButton label: 'Save' do: [ self save ]) }
-]
-
-{ #category : 'actions' }
-SkTeamBuilder >> nextCoach [
-
-	draft nextCoach.
-	saveLine := ''.
-	self fill
 ]
 
 { #category : 'updating' }
@@ -305,13 +292,15 @@ SkTeamBuilder >> showStatus [
 
 { #category : 'building' }
 SkTeamBuilder >> spellsOf: aCharacterDraft [
-	"The spells of its kit, each with a button that picks or drops it, and what it does with the build as it is."
+	"The spells of its kit, each with a button that picks or drops it, and what it does with the build as it is. Once all are picked, how to change one: the buttons of the others are dim."
 
-	| build |
+	| build picked |
 	build := aCharacterDraft build.
-	^ self column: { (self note: ('Spells: {1} of {2} picked' format: {
-					    aCharacterDraft spellNames size.
-					    SkBuild spellsPerCharacter })) } , (aCharacterDraft kit spells collect: [ :each |
+	picked := 'Spells: {1} of {2} picked' format: {
+			          aCharacterDraft spellNames size.
+			          SkBuild spellsPerCharacter }.
+	aCharacterDraft spellNames size >= SkBuild spellsPerCharacter ifTrue: [ picked := picked , '. Drop one to pick another.' ].
+	^ self column: { (self note: picked) } , (aCharacterDraft kit spells collect: [ :each |
 				   self row: {
 						   (self
 							    fixed: (self

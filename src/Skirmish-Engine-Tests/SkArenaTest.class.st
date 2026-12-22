@@ -291,6 +291,14 @@ SkArenaTest >> testAMapNobodyCanStartOnSaysWhy [
 			self assert: (map problems first includesSubstring: each value) description: map problems first ]
 ]
 
+{ #category : 'tests' }
+SkArenaTest >> testAMapSaysInShortWhatItIs [
+
+	self assert: SkArenaMap field summary equals: '9 by 7 cells, meadow'.
+	self assert: SkArenaMap fen summary equals: '9 by 7 cells, marsh, 1 beacon'.
+	self assert: SkArenaMap crossroads summary equals: '9 by 7 cells, meadow, 3 beacons'
+]
+
 { #category : 'tests - matches' }
 SkArenaTest >> testAMatchGivesTheSameFightEveryTime [
 

@@ -236,15 +236,6 @@ SkTeamDraft >> newTeamsClass [
 		  ifAbsent: [ self class newTeamsClassNamed: newClassName in: newPackageName ]
 ]
 
-{ #category : 'editing' }
-SkTeamDraft >> nextCoach [
-	"Take the coach that comes after mine among those of the image."
-
-	| all |
-	all := SkCoach all.
-	coach := all at: (all indexOf: coach) \\ all size + 1
-]
-
 { #category : 'initialization' }
 SkTeamDraft >> noteTheCodeOf: aMethod [
 	"Keep the source of aMethod, which declares my team, and note whether save would write it otherwise than it is written now."

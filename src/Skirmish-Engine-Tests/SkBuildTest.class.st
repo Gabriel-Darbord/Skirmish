@@ -195,6 +195,12 @@ SkBuildTest >> testACharacterWithoutABuildTakesTheStandardOne [
 ]
 
 { #category : 'tests' }
+SkBuildTest >> testAKitSaysInShortWhatItIs [
+
+	self assert: SkKit warrior summary equals: 'HP 20, initiative 6, MP 3; Strike, Crush, Shove, Charge, Second Wind'
+]
+
+{ #category : 'tests' }
 SkBuildTest >> testEveryKitHasFiveSpellsAndAStandardBuildThatFollowsTheRules [
 
 	self

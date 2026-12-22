@@ -143,6 +143,24 @@ SkBoardElementTest >> testFogVeilsTheCellsTheViewerDoesNotSee [
 ]
 
 { #category : 'tests' }
+SkBoardElementTest >> testQuickClicksOnTheBoardAllCount [
+	"A person who places fighters clicks one, then its cell, faster than two clicks apart."
+
+	| element clicked |
+	clicked := OrderedCollection new.
+	element := self boardReporting: [ :cell | clicked add: cell ].
+	space root addChild: element.
+	space settle.
+	{
+		(0 @ 1).
+		(1 @ 2) } do: [ :each |
+		element eventSimulator clickAt: (element localPointToGlobal: (self centreOf: (element topOfCell: each))) ].
+	self assert: clicked asArray equals: {
+			(1 @ 2).
+			(2 @ 3) }
+]
+
+{ #category : 'tests' }
 SkBoardElementTest >> testSelectionTintsTheLegalMoves [
 
 	| element ann |

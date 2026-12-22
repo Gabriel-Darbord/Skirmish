@@ -3,7 +3,7 @@
 ## Your first AI
 
 Press New AI in the menu. It makes a class that already plays, and opens it in
-the browser. An AI is a subclass of `SkAI` with one method, `playTurn:`:
+Pharo's browser, in Pharo's own window. An AI is a subclass of `SkAI` with one method, `playTurn:`:
 
 ```smalltalk
 MyAI1 >> playTurn: aTurn
@@ -14,8 +14,9 @@ MyAI1 >> playTurn: aTurn
 	[ aTurn canCast: 'Strike' on: foe ] whileTrue: [ aTurn cast: 'Strike' on: foe ]
 ```
 
-Change it, then try it in a challenge or a mission: a click on a fighter's AI
-there shows the next one. A change applies at the next fight.
+Change it, then try it in a challenge or a mission: choose it there in the list
+next to a fighter. The first sentence of the class comment shows in that list. A
+change applies at the next fight.
 
 ## What a turn offers
 

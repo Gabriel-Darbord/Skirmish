@@ -13,7 +13,7 @@
 | Teams | Build a team, or edit one of yours. |
 | Ladder | How strong the teams of the game are. Rate yours against them. |
 | Tournament | Every team against every other, on every map. |
-| AIs | Make an AI, or read what an AI can do. |
+| AIs | Make an AI, open the code of any, or read what an AI can do. |
 
 New to the game? Start with the first mission or the first puzzle.
 
@@ -31,6 +31,9 @@ New to the game? Start with the first mission or the first puzzle.
 
 When you watch AIs, you can pause, step, go back, and play on from any turn.
 Debug opens the Pharo debugger inside an AI's turn.
+
+Code and the debugger open in Pharo's own window, which comes before the game's.
+Click the game's window to go back to it.
 
 ## Saving
 

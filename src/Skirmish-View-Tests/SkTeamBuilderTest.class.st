@@ -65,26 +65,6 @@ SkTeamBuilderTest >> tearDown [
 ]
 
 { #category : 'tests' }
-SkTeamBuilderTest >> testAClickOnTheClassShowsTheNextKitWithItsStandardBuild [
-
-	self press: 'Warrior' in: (self card: 1).
-	self assert: ((self labelsOfButtonsIn: (self card: 1)) includes: 'Mage').
-	self assert: (self selectedIn: (self card: 1)) equals: #( 'Bolt' 'Fireball' 'Blink' ).
-	self assert: builder draft characters first kitName equals: 'Mage'
-]
-
-{ #category : 'tests' }
-SkTeamBuilderTest >> testAClickOnTheCoachShowsTheNextAndSaveKeepsIt [
-
-	| next |
-	next := SkCoach all second.
-	self press: 'SkCoach' in: builder.
-	self assert: ((self labelsOfButtonsIn: builder) includes: next name).
-	self press: 'Save' in: builder.
-	self assert: (SkTeam all detect: [ :each | each name = builder draft name ]) coach equals: next
-]
-
-{ #category : 'tests' }
 SkTeamBuilderTest >> testANewTeamShowsWhereSaveWritesItAndThatItCanFight [
 
 	self assertCollection: (self labelsIn: builder) includesAll: {
@@ -119,6 +99,7 @@ SkTeamBuilderTest >> testASpellIsDroppedThenAnotherPickedButNoMoreThanThree [
 	| card |
 	card := self card: 1.
 	self deny: (self enabled: 'Crush' in: card).
+	self assert: ((self labelsIn: card) includes: 'Spells: 3 of 3 picked. Drop one to pick another.').
 	self press: 'Strike' in: card.
 	self assert: ((self labelsIn: card) includes: 'Spells: 2 of 3 picked').
 	self assert: (self enabled: 'Crush' in: card).
@@ -126,6 +107,16 @@ SkTeamBuilderTest >> testASpellIsDroppedThenAnotherPickedButNoMoreThanThree [
 	self assert: (self selectedIn: card) equals: #( 'Crush' 'Shove' 'Charge' ).
 	self deny: (self enabled: 'Strike' in: card).
 	self assert: builder draft characters first spellNames equals: #( 'Shove' 'Charge' 'Crush' )
+]
+
+{ #category : 'tests' }
+SkTeamBuilderTest >> testAnotherClassComesWithItsStandardBuild [
+
+	self assert: (self chosenIn: (self card: 1)) equals: #( 'Warrior' 'SkTacticianAI' ).
+	self choose: 'Mage' at: 1 in: (self card: 1).
+	self assert: (self chosenIn: (self card: 1)) equals: #( 'Mage' 'SkTacticianAI' ).
+	self assert: (self selectedIn: (self card: 1)) equals: #( 'Bolt' 'Fireball' 'Blink' ).
+	self assert: builder draft characters first kitName equals: 'Mage'
 ]
 
 { #category : 'tests' }
@@ -171,8 +162,34 @@ SkTeamBuilderTest >> testSaveWritesTheTeamAndSaysWhereUntilTheNextChange [
 	self press: 'Save' in: builder.
 	self assert: ((self labelsIn: builder) includes: ('Saved in {1}.' format: { builder draft methodName })).
 	self assert: (SkTeam all anySatisfy: [ :each | each name = builder draft name ]).
-	self press: 'Mage' in: (self card: 2).
+	self choose: 'Druid' at: 1 in: (self card: 2).
 	self assert: ((self labelsIn: builder) includes: ('Save writes {1}.' format: { builder draft methodName }))
+]
+
+{ #category : 'tests' }
+SkTeamBuilderTest >> testTheAIChosenPlaysTheCharacterOnceSaved [
+
+	self choose: 'SkKiterAI' at: 2 in: (self card: 2).
+	self assert: (self chosenIn: (self card: 2)) equals: #( 'Mage' 'SkKiterAI' ).
+	self press: 'Save' in: builder.
+	self assert: (SkTeam all detect: [ :each | each name = builder draft name ]) characters second aiClass equals: SkKiterAI
+]
+
+{ #category : 'tests' }
+SkTeamBuilderTest >> testTheCoachChosenIsSavedWithTheTeam [
+
+	self choose: 'SkTrialCoach' at: 1 in: builder.
+	self assert: ((self chosenIn: builder) includes: 'SkTrialCoach').
+	self press: 'Save' in: builder.
+	self assert: (SkTeam all detect: [ :each | each name = builder draft name ]) coach equals: SkTrialCoach
+]
+
+{ #category : 'tests' }
+SkTeamBuilderTest >> testTheSameClassAgainKeepsTheBuild [
+
+	self press: 'Strike' in: (self card: 1).
+	self choose: 'Warrior' at: 1 in: (self card: 1).
+	self assert: (self selectedIn: (self card: 1)) equals: #( 'Shove' 'Charge' )
 ]
 
 { #category : 'tests' }
