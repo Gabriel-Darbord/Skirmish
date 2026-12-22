@@ -1,5 +1,5 @@
 "
-I am a team of the arena: a name and three characters. A player declares me in a class-side method with the pragma <skirmishTeam>, which SkTeam all finds:
+I am a team of the arena: a name, three to five characters, of whom three fight, and a coach, who chooses them. A player declares me in a class-side method with the pragma <skirmishTeam>, which SkTeam all finds:
 
 	MyTeams class >> blades
 		<skirmishTeam>
@@ -8,7 +8,7 @@ I am a team of the arena: a name and three characters. A player declares me in a
 			  (SkCharacter named: 'Ilo' kit: SkKit mage ai: SkMageAI).
 			  (SkCharacter named: 'Sun' kit: SkKit cleric ai: SkHealerAI) }
 
-A team whose method failed keeps the reason as its failure. problems says what keeps a team from fighting. A team found by its method knows that method, so that the team builder can save it back there.
+named:characters:coach: names a coach class of the player's. A team whose method failed keeps the reason as its failure. problems says what keeps a team from fighting. A team found by its method knows that method, so that the team builder can save it back there.
 "
 Class {
 	#name : 'SkTeam',
@@ -17,7 +17,9 @@ Class {
 		'name',
 		'characters',
 		'failure',
-		'method'
+		'method',
+		'coach',
+		'sharesItsName'
 	],
 	#category : 'Skirmish-Engine-Arena',
 	#package : 'Skirmish-Engine',
@@ -78,13 +80,6 @@ SkTeam class >> brawlers [
 			  (SkCharacter named: 'Nell' kit: SkKit cleric ai: SkBruteAI) }
 ]
 
-{ #category : 'rules' }
-SkTeam class >> charactersPerTeam [
-	"How many characters a team has."
-
-	^ 3
-]
-
 { #category : 'house teams' }
 SkTeam class >> farShots [
 	"Two rangers and a mage who hit from afar and step back, played by kiters."
@@ -100,6 +95,13 @@ SkTeam class >> farShots [
 							    (#reach -> 2) })
 				   ai: SkKiterAI).
 			  (SkCharacter named: 'Teal' kit: SkKit ranger ai: SkKiterAI) }
+]
+
+{ #category : 'rules' }
+SkTeam class >> fightersPerTeam [
+	"How many characters of a team fight a match."
+
+	^ 3
 ]
 
 { #category : 'private' }
@@ -128,10 +130,23 @@ SkTeam class >> fromMethods: someMethods [
 
 	| teams |
 	teams := someMethods collect: [ :each | self fromMethod: each ] as: Array.
-	^ (TacDeclaration
-		   withUniqueNames: teams
-		   else: [ :each | (self named: each name failure: ('Two teams are named {1}' format: { each name })) setMethod: each method ])
-		  sort: [ :a :b | a name <= b name ]
+	^ (TacDeclaration withUniqueNames: teams else: [ :each | each sharingItsName ]) sort: [ :a :b | a name <= b name ]
+]
+
+{ #category : 'samples' }
+SkTeam class >> guild [
+	"Five characters, of whom three fight, and a coach who bans healers: a team with reserves."
+
+	<skirmishTeam>
+	^ self
+		  named: 'Guild'
+		  characters: {
+				  (SkCharacter named: 'Rune' kit: SkKit warrior ai: SkTacticianAI).
+				  (SkCharacter named: 'Isa' kit: SkKit mage ai: SkTacticianAI).
+				  (SkCharacter named: 'Olm' kit: SkKit cleric ai: SkTacticianAI).
+				  (SkCharacter named: 'Birk' kit: SkKit ranger ai: SkKiterAI).
+				  (SkCharacter named: 'Saga' kit: SkKit rogue ai: SkRusherAI) }
+		  coach: SkHeadhunterCoach
 ]
 
 { #category : 'house teams' }
@@ -183,14 +198,32 @@ SkTeam class >> ironWall [
 			  (SkCharacter named: 'Oda' kit: SkKit cleric ai: SkHealerAI) }
 ]
 
+{ #category : 'rules' }
+SkTeam class >> maxCharacters [
+	"How many characters a team may have, its reserves included."
+
+	^ 5
+]
+
 { #category : 'instance creation' }
 SkTeam class >> named: aName characters: someCharacters [
-	"A team of someCharacters, each made with SkCharacter named:kit:ai: or named:kit:build:ai:. A team's method that breaks this fails, and says why."
+	"A team of someCharacters with the plain coach (see named:characters:coach:)."
+
+	^ self named: aName characters: someCharacters coach: SkCoach
+]
+
+{ #category : 'instance creation' }
+SkTeam class >> named: aName characters: someCharacters coach: aCoachClass [
+	"A team of someCharacters, each made with SkCharacter named:kit:ai: or named:kit:build:ai:, whose drafts aCoachClass, a subclass of SkCoach, plays. A team's method that breaks this fails, and says why."
 
 	(aName isString and: [ aName isNotEmpty ]) ifFalse: [ ^ self error: 'A team''s name is a string that is not empty' ].
 	(someCharacters isCollection and: [ someCharacters allSatisfy: [ :each | each class == SkCharacter ] ]) ifFalse: [
 		^ self error: 'A team''s characters are made with SkCharacter named:kit:ai:' ].
-	^ self new setName: aName characters: someCharacters failure: ''
+	(SkCoach all includes: aCoachClass) ifFalse: [ ^ self error: 'A team''s coach is SkCoach or a subclass of it' ].
+	^ self new
+		  setName: aName characters: someCharacters failure: '';
+		  setCoach: aCoachClass;
+		  yourself
 ]
 
 { #category : 'instance creation' }
@@ -368,6 +401,12 @@ SkTeam class >> vanguard [
 			  (SkCharacter named: 'Faye' kit: SkKit cleric ai: SkTacticianAI) }
 ]
 
+{ #category : 'initialization' }
+SkTeam >> beSharingItsName [
+
+	sharesItsName := true
+]
+
 { #category : 'testing' }
 SkTeam >> canFight [
 
@@ -380,11 +419,33 @@ SkTeam >> characters [
 	^ characters
 ]
 
+{ #category : 'accessing' }
+SkTeam >> coach [
+	"The class of the coach who plays my drafts."
+
+	^ coach
+]
+
 { #category : 'testing' }
 SkTeam >> hasFailed [
 	"Whether my method gave no team: then I have no characters, and my problems say why."
 
 	^ failure isNotEmpty
+]
+
+{ #category : 'testing' }
+SkTeam >> hasReserves [
+	"Whether I have more characters than fight a match: then the other side bans one, and my coach picks among the others."
+
+	^ characters size > self class fightersPerTeam
+]
+
+{ #category : 'initialization' }
+SkTeam >> initialize [
+
+	super initialize.
+	coach := SkCoach.
+	sharesItsName := false
 ]
 
 { #category : 'accessing' }
@@ -412,16 +473,24 @@ SkTeam >> problems [
 
 	| problems names |
 	failure ifNotEmpty: [ ^ { failure } ].
+	sharesItsName ifTrue: [ ^ { ('Two teams are named {1}' format: { name }) } ].
 	problems := OrderedCollection new.
-	characters size = self class charactersPerTeam ifFalse: [
-			problems add: ('A team has {1} characters, not {2}' format: {
-						 self class charactersPerTeam.
+	(characters size between: self class fightersPerTeam and: self class maxCharacters) ifFalse: [
+			problems add: ('A team has {1} to {2} characters, not {3}' format: {
+						 self class fightersPerTeam.
+						 self class maxCharacters.
 						 characters size }) ].
 	characters do: [ :each | problems addAll: each problems ].
 	names := Bag withAll: (characters collect: [ :each | each name ]).
 	names asSet do: [ :each |
 		(names occurrencesOf: each) > 1 ifTrue: [ problems add: ('Two characters are named {1}' format: { each }) ] ].
 	^ problems asArray
+]
+
+{ #category : 'initialization' }
+SkTeam >> setCoach: aCoachClass [
+
+	coach := aCoachClass
 ]
 
 { #category : 'private' }
@@ -438,11 +507,21 @@ SkTeam >> setName: aName characters: someCharacters failure: aString [
 	failure := aString
 ]
 
+{ #category : 'private' }
+SkTeam >> sharingItsName [
+	"A copy of me that cannot fight, because another team has my name too: a name chooses a team. The builder can still edit it, to rename it."
+
+	^ self copy beSharingItsName
+]
+
 { #category : 'printing' }
 SkTeam >> summary [
-	"The kits of my characters and their AIs, in short: 'Warrior, Warrior, Cleric; SkTacticianAI'."
+	"The kits of my characters, their AIs, and my coach if it is not the plain one, in short: 'Warrior, Warrior, Cleric; SkTacticianAI'."
 
-	^ '{1}; {2}' format: {
+	^ '{1}; {2}{3}' format: {
 			  (', ' join: (characters collect: [ :each | each kitName asString ])).
-			  (', ' join: (characters collect: [ :each | each aiClass printString ] as: Set) sorted) }
+			  (', ' join: (characters collect: [ :each | each aiClass printString ] as: Set) sorted).
+			  (coach == SkCoach
+				   ifTrue: [ '' ]
+				   ifFalse: [ '; coach ' , coach printString ]) }
 ]

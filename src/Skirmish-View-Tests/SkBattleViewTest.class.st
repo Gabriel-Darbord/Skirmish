@@ -349,11 +349,26 @@ SkBattleViewTest >> testDeathOnItsOwnTurn [
 
 { #category : 'tests' }
 SkBattleViewTest >> testDraw [
+	"Ann's blast kills Bob and herself."
 
-	| view |
-	battle fighters do: [ :each | battle control: each name with: (TacAIController ai: SkIdleAI) ].
+	| ann view |
+	ann := (SkFighter named: 'Ann' team: #red)
+		       maxHp: 3;
+		       initiative: 10;
+		       position: 1 @ 1;
+		       addSpell: self fireball;
+		       yourself.
+	battle := SkBattle terrain: (SkTerrain rows: #( '00' )) fighters: {
+			          ann.
+			          ((SkFighter named: 'Bob' team: #blue)
+				           maxHp: 3;
+				           initiative: 5;
+				           position: 2 @ 1;
+				           yourself) }.
+	battle fighters do: [ :each | battle control: each name with: TacHumanController new ].
 	view := self startedView.
-	self assert: view panel statusLines asArray equals: #( 'Draw in round 50' ).
+	view act: (SkCast fighter: 'Ann' spell: 'Fireball' at: 2 @ 1).
+	self assert: view panel statusLines asArray equals: #( 'Draw in round 1' ).
 	self assertBoardShowsBattleOf: view.
 	self assertLogOf: view
 ]

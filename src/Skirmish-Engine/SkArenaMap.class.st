@@ -293,12 +293,12 @@ SkArenaMap >> check [
 						   biome printString }) ].
 	terrain := self terrain.
 	#( #red #blue ) do: [ :side |
-			(self startsOf: side) size = SkTeam charactersPerTeam ifFalse: [
+			(self startsOf: side) size = SkTeam fightersPerTeam ifFalse: [
 					^ self error: ('{1} has {2} start cells for {3}, not {4}' format: {
 								   name.
 								   (self startsOf: side) size.
 								   side.
-								   SkTeam charactersPerTeam }) ] ].
+								   SkTeam fightersPerTeam }) ] ].
 	starts := redStarts , blueStarts.
 	self check: starts on: terrain as: 'a start cell'.
 	self check: beacons on: terrain as: 'a beacon'.
@@ -419,4 +419,23 @@ SkArenaMap >> terrainWithFog: aBoolean [
 		  biome: biome;
 		  beacons: beacons sight: (aBoolean ifTrue: [ self sight ]);
 		  yourself
+]
+
+{ #category : 'accessing' }
+SkArenaMap >> zoneOf: aSide [
+	"The cells where the fighters of aSide may start, in reading order: its start cells, and the cells next to them where a fighter can stand unharmed. A beacon, and a cell that is as near to a start cell of the other side, are left out."
+
+	| terrain starts others cells isNextTo |
+	terrain := self terrain.
+	starts := self startsOf: aSide.
+	others := self startsOf: (SkMatch sideAgainst: aSide).
+	isNextTo := [ :cell :someStarts | someStarts anySatisfy: [ :each | (terrain distanceFrom: each to: cell) <= 1 ] ].
+	cells := OrderedCollection new.
+	terrain cellsDo: [ :cell |
+			((starts includes: cell) or: [
+					 (isNextTo value: cell value: starts) and: [
+							 (isNextTo value: cell value: others) not and: [
+								 (terrain isWalkable: cell) and: [ (terrain isHarmful: cell) not and: [ (beacons includes: cell) not ] ] ] ] ]) ifTrue: [
+				cells add: cell ] ].
+	^ cells asArray
 ]

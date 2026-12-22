@@ -236,6 +236,17 @@ SkBoardElement >> fade: anEntity then: aBlock [
 	self animate: [ :t | pieces do: [ :each | each opacity: 1 - t ] ] over: 2 then: aBlock
 ]
 
+{ #category : 'showing' }
+SkBoardElement >> fitIn: aViewport [
+	"Zoom aViewport so that I fill most of it, in its middle."
+
+	| zoom |
+	aViewport resetView.
+	zoom := (aViewport extent x / self extent x min: aViewport extent y / self extent y) * 0.9.
+	aViewport zoomBy: zoom at: 0 @ 0.
+	aViewport panBy: aViewport extent - (self extent * aViewport zoom) / 2
+]
+
 { #category : 'building' }
 SkBoardElement >> flatPieceOf: anArt at: aCell [
 	"anArt fitted to the top face of aCell: its canvas is the bounding box of the diamond, whose corners are top, right, bottom and left."
@@ -417,6 +428,21 @@ SkBoardElement >> newNoteTagOf: aCell [
 				   position: 5 @ 1;
 				   yourself);
 		  yourself
+]
+
+{ #category : 'showing' }
+SkBoardElement >> newViewport [
+	"A frame that shows me, which a person can zoom and pan. Each time it changes size, I fill most of it again."
+
+	| viewport |
+	viewport := IsoMapView new
+		            mapElement: self;
+		            constraintsDo: [ :c |
+				            c horizontal matchParent.
+				            c vertical matchParent ];
+		            yourself.
+	viewport addEventHandlerOn: BlElementExtentChangedEvent do: [ :event | self fitIn: viewport ].
+	^ viewport
 ]
 
 { #category : 'accessing' }

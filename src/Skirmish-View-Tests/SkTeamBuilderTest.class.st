@@ -74,6 +74,17 @@ SkTeamBuilderTest >> testAClickOnTheClassShowsTheNextKitWithItsStandardBuild [
 ]
 
 { #category : 'tests' }
+SkTeamBuilderTest >> testAClickOnTheCoachShowsTheNextAndSaveKeepsIt [
+
+	| next |
+	next := SkCoach all second.
+	self press: 'SkCoach' in: builder.
+	self assert: ((self labelsOfButtonsIn: builder) includes: next name).
+	self press: 'Save' in: builder.
+	self assert: (SkTeam all detect: [ :each | each name = builder draft name ]) coach equals: next
+]
+
+{ #category : 'tests' }
 SkTeamBuilderTest >> testANewTeamShowsWhereSaveWritesItAndThatItCanFight [
 
 	self assertCollection: (self labelsIn: builder) includesAll: {
@@ -84,6 +95,22 @@ SkTeamBuilderTest >> testANewTeamShowsWhereSaveWritesItAndThatItCanFight [
 			'Kara'.
 			'Sol'.
 			'Mira' }
+]
+
+{ #category : 'tests' }
+SkTeamBuilderTest >> testAReserveIsAddedAndRemovedWhileTheTeamHasRoom [
+
+	self deny: ((self labelsOfButtonsIn: builder) includes: 'Remove').
+	self press: 'Add a reserve' in: builder.
+	self assert: builder cards size equals: 4.
+	self assert: ((self labelsOfButtonsIn: builder) count: [ :each | each = 'Remove' ]) equals: 4.
+	self press: 'Add a reserve' in: builder.
+	self deny: ((self labelsOfButtonsIn: builder) includes: 'Add a reserve').
+	self assert: ((self labelsIn: builder) includes: 'The team can fight.').
+	self press: 'Remove' in: (self card: 1).
+	self assert: (builder draft characters collect: [ :each | each name ]) equals: #( 'Sol' 'Mira' 'Finn' 'Nyx' ).
+	self assert: builder cards size equals: 4.
+	self assert: ((self labelsOfButtonsIn: builder) includes: 'Add a reserve')
 ]
 
 { #category : 'tests' }

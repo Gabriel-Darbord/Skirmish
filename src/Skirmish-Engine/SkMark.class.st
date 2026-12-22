@@ -17,10 +17,11 @@ Class {
 
 { #category : 'instance creation' }
 SkMark class >> ground: aGround cell: aCell team: aTeam rounds: aNumber [
+	"I keep a point of my own that nobody can change: a copy of the battle, as an AI has it, shares me."
 
 	^ (self new
 		   setGround: aGround
-		   cell: aCell
+		   cell: (aCell x @ aCell y) beReadOnlyObject
 		   team: aTeam
 		   rounds: aNumber)
 		  beReadOnlyObject;

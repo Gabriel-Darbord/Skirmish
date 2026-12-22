@@ -1,5 +1,5 @@
 "
-I am a team as the team builder edits it: a name and three SkCharacterDrafts. I know nothing of views.
+I am a team as the team builder edits it: a name, three to five SkCharacterDrafts and a coach. I know nothing of views. The draft of a match is something else: SkMatchDraft.
 
 I answer the SkTeam I make now (team), what keeps it from fighting (problems), and the source of the method that declares it (source), which is the code a player would write. save compiles that method: back in the method of the team I edit, else in a new class-side method of the class for new teams, made in its package when needed. From then on I edit the team of that method.
 
@@ -17,7 +17,9 @@ Class {
 		'newClassName',
 		'newPackageName',
 		'takenNames',
-		'rewritesCode'
+		'rewritesCode',
+		'coach',
+		'knownSource'
 	],
 	#category : 'Skirmish-Engine-Arena',
 	#package : 'Skirmish-Engine',
@@ -26,32 +28,30 @@ Class {
 
 { #category : 'testing' }
 SkTeamDraft class >> canEdit: aTeam [
-	"Whether a draft can edit aTeam: it was found by its method, which answers a team."
+	"Whether a draft can edit aTeam: it was found by its method, which answers a team, though maybe one that cannot fight."
 
-	^ aTeam method isNotNil and: [ (SkTeam fromMethod: aTeam method) hasFailed not ]
+	^ aTeam method isNotNil and: [ aTeam hasFailed not ]
 ]
 
 { #category : 'accessing' }
 SkTeamDraft class >> defaultCharacters [
 	"The characters of a new team: one of each of the first kits."
 
-	^ {
-		  (SkCharacterDraft named: 'Kara' kit: SkKit warrior ai: SkCharacterDraft defaultAI).
-		  (SkCharacterDraft named: 'Sol' kit: SkKit mage ai: SkCharacterDraft defaultAI).
-		  (SkCharacterDraft named: 'Mira' kit: SkKit cleric ai: SkCharacterDraft defaultAI) }
+	^ self possibleCharacters first: SkTeam fightersPerTeam
 ]
 
 { #category : 'instance creation' }
 SkTeamDraft class >> editing: aTeam [
-	"A draft of aTeam, to be saved back in its method (see canEdit:). Its characters are those its method answers now: the first three, and new ones if it has fewer. Whether save would rewrite the method otherwise than it is written, rewritesCode says."
+	"A draft of aTeam, to be saved back in its method (see canEdit:). Its characters are those its method answers now: the first ones, as many as a team may have, and new ones if they are too few to fight. Whether save would rewrite the method otherwise than it is written, rewritesCode says."
 
 	| team drafts |
 	team := SkTeam fromMethod: aTeam method.
-	drafts := (team characters first: (team characters size min: SkTeam charactersPerTeam))
+	drafts := (team characters first: (team characters size min: SkTeam maxCharacters))
 		          collect: [ :each | SkCharacterDraft of: each ]
 		          as: Array.
 	^ self new
-		  setName: team name characters: drafts , (self defaultCharacters allButFirst: drafts size);
+		  setName: team name characters: drafts , (self defaultCharacters allButFirst: (drafts size min: SkTeam fightersPerTeam));
+		  coach: team coach;
 		  setHome: aTeam method methodClass selector: aTeam method selector;
 		  noteTheCodeOf: aTeam method;
 		  yourself
@@ -94,6 +94,19 @@ SkTeamDraft class >> newTeamsClassNamed: aClassName in: aPackageName [
 ]
 
 { #category : 'accessing' }
+SkTeamDraft class >> possibleCharacters [
+	"A character for each place of a team, its reserves included."
+
+	^ {
+		  (#Kara -> SkKit warrior).
+		  (#Sol -> SkKit mage).
+		  (#Mira -> SkKit cleric).
+		  (#Finn -> SkKit ranger).
+		  (#Nyx -> SkKit rogue) } collect: [ :each |
+		  SkCharacterDraft named: each key asString kit: each value ai: SkCharacterDraft defaultAI ]
+]
+
+{ #category : 'accessing' }
 SkTeamDraft class >> selectorFor: aName [
 	"A unary selector made from aName: 'Night watch' gives #nightWatch. Only ASCII letters and digits count; a name without one, or one that starts with a digit or is a reserved word, starts with 'team'."
 
@@ -108,11 +121,49 @@ SkTeamDraft class >> selectorFor: aName [
 	^ (selector first asLowercase asString , selector allButFirst) asSymbol
 ]
 
+{ #category : 'editing' }
+SkTeamDraft >> addReserve [
+	"Add a character that has none of the names of the others. Answer it."
+
+	| names new |
+	self canAddReserve ifFalse: [ ^ self error: 'The team is full' ].
+	names := characters collect: [ :each | each name ] as: Set.
+	new := self class possibleCharacters detect: [ :each | (names includes: each name) not ].
+	characters := characters copyWith: new.
+	^ new
+]
+
+{ #category : 'testing' }
+SkTeamDraft >> canAddReserve [
+
+	^ characters size < SkTeam maxCharacters
+]
+
+{ #category : 'testing' }
+SkTeamDraft >> canRemoveCharacter [
+	"Whether I have more characters than fight a match."
+
+	^ characters size > SkTeam fightersPerTeam
+]
+
 { #category : 'accessing' }
 SkTeamDraft >> characters [
 	"My SkCharacterDrafts."
 
 	^ characters
+]
+
+{ #category : 'accessing' }
+SkTeamDraft >> coach [
+	"The class of the coach who will play the team's drafts."
+
+	^ coach
+]
+
+{ #category : 'editing' }
+SkTeamDraft >> coach: aCoachClass [
+
+	coach := aCoachClass
 ]
 
 { #category : 'testing' }
@@ -121,6 +172,27 @@ SkTeamDraft >> declares: aTeam [
 
 	home ifNil: [ ^ false ].
 	^ home compiledMethodAt: selector ifPresent: [ :each | each == aTeam method ] ifAbsent: [ false ]
+]
+
+{ #category : 'testing' }
+SkTeamDraft >> hasCoach [
+	"Whether my coach is one of the image, not removed since I took it."
+
+	^ SkCoach all includes: coach
+]
+
+{ #category : 'initialization' }
+SkTeamDraft >> initialize [
+
+	super initialize.
+	coach := SkCoach
+]
+
+{ #category : 'testing' }
+SkTeamDraft >> isChangedElsewhere [
+	"Whether my method is no longer as I read it or last wrote it: someone changed it in a browser, say. save would lose that change."
+
+	^ self isSaved and: [ home compiledMethodAt: selector ifPresent: [ :each | each sourceCode ~= knownSource ] ifAbsent: [ false ] ]
 ]
 
 { #category : 'testing' }
@@ -164,11 +236,21 @@ SkTeamDraft >> newTeamsClass [
 		  ifAbsent: [ self class newTeamsClassNamed: newClassName in: newPackageName ]
 ]
 
+{ #category : 'editing' }
+SkTeamDraft >> nextCoach [
+	"Take the coach that comes after mine among those of the image."
+
+	| all |
+	all := SkCoach all.
+	coach := all at: (all indexOf: coach) \\ all size + 1
+]
+
 { #category : 'initialization' }
 SkTeamDraft >> noteTheCodeOf: aMethod [
-	"Note whether save would write aMethod otherwise than it is written now."
+	"Keep the source of aMethod, which declares my team, and note whether save would write it otherwise than it is written now."
 
-	rewritesCode := (OCParser parseMethod: aMethod sourceCode) formattedCode ~= self source
+	knownSource := aMethod sourceCode.
+	rewritesCode := (OCParser parseMethod: knownSource) formattedCode ~= self source
 ]
 
 { #category : 'printing' }
@@ -182,14 +264,24 @@ SkTeamDraft >> printOn: aStream [
 
 { #category : 'accessing' }
 SkTeamDraft >> problems [
-	"What keeps save from writing my method, then what keeps the team I make now from fighting, for a person to read."
+	"What keeps save from writing my method, then what else keeps the team I make now from fighting, for a person to read."
 
-	^ self saveProblems , self team problems
+	| saving |
+	saving := self saveProblems.
+	self hasCoach ifFalse: [ ^ saving ].
+	^ saving , (self team problems copyWithoutAll: saving)
+]
+
+{ #category : 'editing' }
+SkTeamDraft >> remove: aCharacterDraft [
+
+	self canRemoveCharacter ifFalse: [ ^ self error: 'The team would have too few characters' ].
+	characters := characters copyWithout: aCharacterDraft
 ]
 
 { #category : 'testing' }
 SkTeamDraft >> rewritesCode [
-	"Whether save would rewrite a method that the builder did not write as it is: its comments, and what the builder cannot show, such as a fourth character or a kit or an AI the game does not know, would be lost."
+	"Whether save would rewrite a method that the builder did not write as it is: its comments, and what the builder cannot show, such as a sixth character or a kit or an AI the game does not know, would be lost."
 
 	^ rewritesCode
 ]
@@ -198,27 +290,32 @@ SkTeamDraft >> rewritesCode [
 SkTeamDraft >> save [
 	"Compile my method, in the protocol it had if it had one, and answer it. From then on, I edit the team it declares. Signal an error if one of my saveProblems stops it."
 
-	| protocol |
+	| classSide newSelector protocol |
 	self saveProblems ifNotEmpty: [ :problems | ^ self error: problems first ].
-	self isSaved ifFalse: [
-			| newSelector |
-			newSelector := self selector.
-			self setHome: self newTeamsClass class selector: newSelector ].
-	protocol := home compiledMethodAt: selector ifPresent: [ :each | each protocolName ] ifAbsent: [ 'teams' ].
-	home compile: self source classified: protocol.
-	rewritesCode := false.
+	newSelector := self selector.
+	classSide := self isSaved
+		             ifTrue: [ home ]
+		             ifFalse: [ self newTeamsClass class ].
+	protocol := classSide compiledMethodAt: newSelector ifPresent: [ :each | each protocolName ] ifAbsent: [ 'teams' ].
+	classSide compile: self source classified: protocol.
+	self setHome: classSide selector: newSelector.
+	self noteTheCodeOf: home >> selector.
 	^ home >> selector
 ]
 
 { #category : 'accessing' }
 SkTeamDraft >> saveProblems [
-	"What keeps save from writing my method. A team with no name, or with the name of another team, would fail, and leave the teams of the arena with the other; a removed class would hide it."
+	"What keeps save from writing my method. A team with no name, or with the name of another team, would fail, and leave the teams of the arena with the other; a removed class would hide the team, or leave its method without an AI or a coach; and a change made elsewhere would be lost."
 
 	^ Array streamContents: [ :stream |
 			  name trimBoth ifEmpty: [ stream nextPut: 'The team has no name' ].
 			  (self takenNames includes: name) ifTrue: [ stream nextPut: ('Another team is named {1}' format: { name }) ].
 			  (self isSaved and: [ home isObsolete ]) ifTrue: [
-				  stream nextPut: ('The class of {1} was removed' format: { self methodName }) ] ]
+				  stream nextPut: ('The class of {1} was removed' format: { self methodName }) ].
+			  self isChangedElsewhere ifTrue: [
+				  stream nextPut: ('{1} was changed elsewhere since: edit the team again from the menu' format: { self methodName }) ].
+			  self hasCoach ifFalse: [ stream nextPut: 'The coach was removed: choose another' ].
+			  characters do: [ :each | each character hasAI ifFalse: [ stream nextPut: each character noAIProblem ] ] ]
 ]
 
 { #category : 'accessing' }
@@ -265,10 +362,13 @@ SkTeamDraft >> source [
 
 	^ (OCParser parseMethod: ('{1}
 	<skirmishTeam>
-	^ SkTeam named: {2} characters: \{ {3} \}' format: {
+	^ SkTeam named: {2} characters: \{ {3} \}{4}' format: {
 				    self selector.
 				    name printString.
-				    ('. ' join: (characters collect: [ :each | each source ])) })) formattedCode
+				    ('. ' join: (characters collect: [ :each | each source ])).
+				    (coach == SkCoach
+					     ifTrue: [ '' ]
+					     ifFalse: [ ' coach: ' , coach name ]) })) formattedCode
 ]
 
 { #category : 'accessing' }
@@ -282,5 +382,5 @@ SkTeamDraft >> takenNames [
 SkTeamDraft >> team [
 	"The team I make now. It has no name while I have none."
 
-	^ SkTeam named: (name ifEmpty: [ '?' ]) characters: (characters collect: [ :each | each character ])
+	^ SkTeam named: (name ifEmpty: [ '?' ]) characters: (characters collect: [ :each | each character ]) coach: coach
 ]

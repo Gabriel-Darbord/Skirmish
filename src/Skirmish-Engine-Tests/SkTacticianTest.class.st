@@ -59,6 +59,27 @@ SkTacticianTest >> testTheTacticianDoesNotStandOnAGroundThatHarmsIt [
 ]
 
 { #category : 'tests' }
+SkTacticianTest >> testTheTacticianDoesNotTakeABeaconOnAGroundThatHarmsIt [
+	"The beacon at 2@1 lies on lava, the one at 1@3 on grass, further away."
+
+	| battle terrain |
+	terrain := (SkTerrain rows: #( '0000000' '0000000' '0000000' ) grounds: #( '.l.....' '.......' '.......' ))
+		           beacons: {
+				           (2 @ 1).
+				           (1 @ 3) }
+		           sight: nil;
+		           yourself.
+	battle := SkBattle terrain: terrain fighters: {
+			          (self ann
+				           position: 1 @ 1;
+				           yourself).
+			          (self fighter: 'Bob' team: #blue at: 7 @ 1) }.
+	self play: battle.
+	self assert: (battle fighterNamed: 'Ann') position equals: 1 @ 3.
+	self assert: (battle fighterNamed: 'Ann') hp equals: (battle fighterNamed: 'Ann') maxHp
+]
+
+{ #category : 'tests' }
 SkTacticianTest >> testTheTacticianFinishesAWoundedEnemyFirst [
 
 	| battle lines |

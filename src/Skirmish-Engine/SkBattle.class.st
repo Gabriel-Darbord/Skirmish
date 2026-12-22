@@ -5,7 +5,7 @@ apply: is the only way to change me. It checks the action, applies it and answer
 
 Outside apply:, I am read-only, and so are my fighters, their spells and positions, my terrain and my events: code that tries to change them gets a ModificationForbidden.
 
-The turn order sorts the fighters by initiative, highest first, and stays the same for the whole fight. When its turn starts, a fighter gets all its AP and MP back. A turn ends with SkEndTurn, or by itself after 20 actions. A team with no fighter alive loses. After 50 rounds, the fight is a draw.
+The turn order sorts the fighters by initiative, highest first, and stays the same for the whole fight. When its turn starts, a fighter gets all its AP and MP back. A turn ends with SkEndTurn, or by itself after 20 actions. A team with no fighter alive loses. From round 12 on, fighters tire: each loses more HP every round, so no fight lasts for ever.
 
 A spell with an area hits every living fighter in it, in turn order (`fightersHitBy:at:`). I look for a winner once all are hit: a blast that leaves nobody alive is a draw. A spell may push or pull the fighter it hits, or make its caster leap.
 
@@ -271,17 +271,17 @@ SkBattle class >> exampleWithMages [
 ]
 
 { #category : 'rules' }
+SkBattle class >> firstRoundOfExhaustion [
+	"From this round on, fighters lose HP as their turns start."
+
+	^ 12
+]
+
+{ #category : 'rules' }
 SkBattle class >> maxActionsPerTurn [
 	"A turn ends by itself after this many actions."
 
 	^ 20
-]
-
-{ #category : 'rules' }
-SkBattle class >> maxRounds [
-	"After this round, the fight is a draw."
-
-	^ 50
 ]
 
 { #category : 'rules' }
@@ -323,8 +323,9 @@ SkBattle >> absorb: aNumber by: aFighter [
 
 { #category : 'applying' }
 SkBattle >> actOnTurnStart: aFighter [
-	"Its poison, then its regen, then the ground of its cell act on aFighter, whose turn starts. A fighter who dies of it ends its turn."
+	"Exhaustion, then its poison, then its regen, then the ground of its cell act on aFighter, whose turn starts. A fighter who dies of it ends its turn."
 
+	self exhaust: aFighter.
 	#( #poison #regen ) do: [ :kind |
 			| amount |
 			amount := aFighter amountOf: kind.
@@ -644,8 +645,7 @@ SkBattle >> damage: aFighter by: aNumber [
 	aNumber = 0 ifTrue: [ ^ self ].
 	absorbed := self absorb: aNumber by: aFighter.
 	absorbed = aNumber ifTrue: [ ^ self ].
-	self record: (SkDamaged fighter: aFighter amount: (aFighter loseHp: aNumber - absorbed)).
-	aFighter isAlive ifFalse: [ self record: (SkDied fighter: aFighter) ]
+	self wound: aFighter by: aNumber - absorbed
 ]
 
 { #category : 'spells' }
@@ -693,13 +693,10 @@ SkBattle >> endOnPoints [
 
 { #category : 'private' }
 SkBattle >> endRound [
-	"Each team scores its beacons. A team with the points to win ends the battle; so does the last round, as a draw unless the beacons decide it."
+	"Each team scores its beacons. A team with the points to win ends the battle. No fight lasts for ever: fighters tire more each round (see exhaust:)."
 
 	self scoreBeacons.
-	(self teams anySatisfy: [ :each | (self pointsOf: each) >= self class pointsToWin ]) ifTrue: [ ^ self endOnPoints ].
-	round = self class maxRounds ifFalse: [ ^ self ].
-	self hasBeacons ifTrue: [ ^ self endOnPoints ].
-	self endWith: (SkBattleEnded drawInRound: round)
+	(self teams anySatisfy: [ :each | (self pointsOf: each) >= self class pointsToWin ]) ifTrue: [ self endOnPoints ]
 ]
 
 { #category : 'private' }
@@ -755,6 +752,31 @@ SkBattle >> enter: aFighter at: aCell [
 	(aFighter isAlive and: [ ground enterStatus isNotNil ]) ifTrue: [ self give: ground enterStatus to: aFighter ].
 	ground stopsMoves ifTrue: [ self removeMarkAt: aCell ].
 	^ aFighter isAlive and: [ ground stopsMoves not ]
+]
+
+{ #category : 'applying' }
+SkBattle >> exhaust: aFighter [
+	"Late in the fight, aFighter loses HP as its turn starts. No shield absorbs it."
+
+	| loss |
+	loss := self exhaustionOf: aFighter.
+	loss = 0 ifTrue: [ ^ self ].
+	self record: (SkExhausted fighter: aFighter).
+	self wound: aFighter by: loss
+]
+
+{ #category : 'reading' }
+SkBattle >> exhaustionOf: aFighter [
+	"The HP aFighter loses to exhaustion when its turn starts in this round."
+
+	^ self exhaustionOf: aFighter inRound: round
+]
+
+{ #category : 'reading' }
+SkBattle >> exhaustionOf: aFighter inRound: aNumber [
+	"The HP aFighter loses to exhaustion when its turn starts in round aNumber: none in the first rounds, then a twentieth of its max HP, then two and so on, rounded up."
+
+	^ (aFighter maxHp * (aNumber - self class firstRoundOfExhaustion + 1 max: 0) / 20) ceiling
 ]
 
 { #category : 'accessing' }
@@ -1378,4 +1400,12 @@ SkBattle >> winner [
 	"The winning team, or nil while the fight goes on or after a draw."
 
 	^ winner
+]
+
+{ #category : 'applying' }
+SkBattle >> wound: aFighter by: aNumber [
+	"aFighter loses aNumber HP, whatever its shield, and may die of it."
+
+	self record: (SkDamaged fighter: aFighter amount: (aFighter loseHp: aNumber)).
+	aFighter isAlive ifFalse: [ self record: (SkDied fighter: aFighter) ]
 ]

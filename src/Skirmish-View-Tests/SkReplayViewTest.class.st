@@ -120,6 +120,28 @@ SkReplayViewTest >> testAStepLeavesTheNotesOfItsTurnOnTheBoard [
 ]
 
 { #category : 'tests' }
+SkReplayViewTest >> testAskedToStepOrRunAfterAJumpDuringASlideTheViewJumpsFirst [
+	"A turn played before the jump would belong to the battle the jump leaves, and put the board out of step."
+
+	| result view |
+	result := self match play.
+	{
+		('Step' -> 1).
+		('Run' -> result replay size) } do: [ :each |
+			view := self pausedViewOf: result replay.
+			3 timesRepeat: [ self press: 'Step' in: view bar ].
+			view instVarNamed: #isSliding put: true.
+			self press: 'First' in: view bar.
+			self press: each key in: view bar.
+			self assert: view turn equals: 3.
+			view instVarNamed: #isSliding put: false.
+			view playPending.
+			self assert: view turn equals: each value.
+			self assert: view battle logString equals: (result replay battleAt: each value) logString.
+			self assertBoardShowsBattleOf: view ]
+]
+
+{ #category : 'tests' }
 SkReplayViewTest >> testDebugIsOfferedOnlyWhereADebuggerCanOpen [
 	"A headless image quits on a Halt: it shows no Debug."
 

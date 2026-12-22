@@ -109,6 +109,26 @@ SkTeamDraftTest >> testADraftOfACharacterLeavesOutWhatItsKitLacks [
 ]
 
 { #category : 'tests' }
+SkTeamDraftTest >> testAMethodChangedElsewhereIsNotOverwritten [
+	"A person edits the team's method in a browser while the builder is open: saving would lose that change."
+
+	| draft |
+	draft := self newDraft.
+	draft name: 'Night watch'.
+	draft save.
+	self assertEmpty: draft saveProblems.
+	self teamsClass class
+		compile: ((self teamsClass class >> #nightWatch) sourceCode copyReplaceAll: 'Kara' with: 'Cora')
+		classified: 'teams'.
+	self
+		assert: draft saveProblems
+		equals: { 'SkTestTeams class>>nightWatch was changed elsewhere since: edit the team again from the menu' }.
+	self should: [ draft save ] raise: Error.
+	self assert: (self teamOf: #nightWatch) characters first name equals: 'Cora'.
+	self assertEmpty: (SkTeamDraft editing: (self teamOf: #nightWatch)) saveProblems
+]
+
+{ #category : 'tests' }
 SkTeamDraftTest >> testANameEmptyOrTakenIsNotSaved [
 
 	| draft |
@@ -148,6 +168,36 @@ SkTeamDraftTest >> testANewKitComesWithItsStandardBuildAndTheLastLeadsToTheFirst
 	self assert: kara spellNames equals: SkKit mage standardBuild spellNames.
 	SkKit all size - 1 timesRepeat: [ kara nextKit ].
 	self assert: kara kitName equals: 'Warrior'
+]
+
+{ #category : 'tests' }
+SkTeamDraftTest >> testARemovedAIOrCoachIsNotSaved [
+	"Their names would be left undeclared in the method. The draft stays unsaved, and saves once others are chosen."
+
+	| draft ai coach |
+	draft := self newDraft.
+	ai := (SkIdleAI << #SkTestRemovedAI)
+		      package: self teamsPackageName;
+		      install.
+	coach := (SkCoach << #SkTestRemovedCoach)
+		         package: self teamsPackageName;
+		         install.
+	[ draft characters first aiClass = ai ] whileFalse: [ draft characters first nextAI ].
+	draft coach: coach.
+	self assertEmpty: draft problems.
+	self class
+		removeClassNamed: #SkTestRemovedAI;
+		removeClassNamed: #SkTestRemovedCoach.
+	self assert: draft problems size equals: 2.
+	self assert: draft problems first equals: 'The coach was removed: choose another'.
+	self assert: (draft problems second beginsWith: 'Kara has no AI: ').
+	self should: [ draft save ] raise: Error.
+	self deny: draft isSaved.
+	draft nextCoach.
+	draft characters first nextAI.
+	self assertEmpty: draft problems.
+	draft save.
+	self assert: draft isSaved
 ]
 
 { #category : 'tests' }
@@ -236,6 +286,25 @@ SkTeamDraftTest >> testOnlyATeamFoundByItsMethodCanBeEdited [
 ]
 
 { #category : 'tests' }
+SkTeamDraftTest >> testReservesAreAddedAndRemovedWithinTheRules [
+
+	| draft fourth |
+	draft := self newDraft.
+	self deny: draft canRemoveCharacter.
+	self should: [ draft remove: draft characters first ] raise: Error.
+	fourth := draft addReserve.
+	self assert: fourth name equals: 'Finn'.
+	self assert: draft addReserve name equals: 'Nyx'.
+	self deny: draft canAddReserve.
+	self should: [ draft addReserve ] raise: Error.
+	self assertEmpty: draft problems.
+	self assert: draft team hasReserves.
+	draft remove: draft characters first.
+	self assert: (draft characters collect: [ :each | each name ]) equals: #( 'Sol' 'Mira' 'Finn' 'Nyx' ).
+	self assert: draft addReserve name equals: 'Kara'
+]
+
+{ #category : 'tests' }
 SkTeamDraftTest >> testSaveMakesTheClassAndAMethodThatAnswersTheTeam [
 
 	| draft method |
@@ -249,6 +318,39 @@ SkTeamDraftTest >> testSaveMakesTheClassAndAMethodThatAnswersTheTeam [
 	self assert: (self descriptionsOf: (self teamOf: #nightWatch)) equals: (self descriptionsOf: draft team).
 	self assert: ((SkTeam all collect: [ :each | each method ]) includes: method).
 	self assertEmpty: draft problems
+]
+
+{ #category : 'tests' }
+SkTeamDraftTest >> testTeamsThatShareANameCanBeEditedThoughTheyCannotFight [
+	"Renaming one of them is what mends both."
+
+	| twins |
+	twins := SkTeam fromMethods: {
+			         (SkTeam class >> #trio).
+			         (SkArenaTest class >> #trioAgain) }.
+	twins do: [ :each |
+			self deny: each canFight.
+			self assert: (SkTeamDraft canEdit: each) ].
+	self deny: (SkTeamDraft canEdit: (SkTeam fromMethod: SkArenaTest class >> #failingTeam))
+]
+
+{ #category : 'tests' }
+SkTeamDraftTest >> testTheReservesAndTheCoachAreSavedWithTheTeam [
+
+	| draft edited |
+	draft := self newDraft.
+	draft name: 'Night watch'.
+	draft addReserve.
+	draft coach: SkTrialCoach.
+	draft save.
+	self assert: (self teamOf: #nightWatch) coach equals: SkTrialCoach.
+	self assert: (self teamOf: #nightWatch) characters size equals: 4.
+	edited := SkTeamDraft editing: (self teamOf: #nightWatch).
+	self assert: edited coach equals: SkTrialCoach.
+	self assert: (self descriptionsOf: edited team) equals: (self descriptionsOf: draft team).
+	self deny: edited rewritesCode.
+	SkCoach all size timesRepeat: [ edited nextCoach ].
+	self assert: edited coach equals: SkTrialCoach
 ]
 
 { #category : 'tests' }

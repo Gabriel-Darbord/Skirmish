@@ -43,6 +43,27 @@ SkAITest >> duel [
 	^ self duelOn: #( '00000' '00000' )
 ]
 
+{ #category : 'helpers' }
+SkAITest >> objectsReachedFrom: anObject [
+	"Every object that variables lead to from anObject, itself included, but for classes, code, symbols and what never changes."
+
+	| reached left |
+	reached := IdentitySet new.
+	left := OrderedCollection with: anObject.
+	[ left isEmpty ] whileFalse: [
+			| each |
+			each := left removeLast.
+			(each class isImmediateClass or: [
+					 each isSymbol or: [
+						 each isBehavior or: [
+							 (each isKindOf: CompiledCode) or: [ (#( nil true false ) includes: each) or: [ reached includes: each ] ] ] ] ]) ifFalse: [
+					reached add: each.
+					1 to: each class instSize do: [ :index | left add: (each instVarAt: index) ].
+					(each class isVariable and: [ each class isPointers ]) ifTrue: [
+						1 to: each basicSize do: [ :index | left add: (each basicAt: index) ] ] ] ].
+	^ reached
+]
+
 { #category : 'tests - turn' }
 SkAITest >> testAFallenFighterCannotBeCastOnButItsCellCan [
 
@@ -67,6 +88,30 @@ SkAITest >> testAFallenFighterCannotBeCastOnButItsCellCan [
 							 (turn canCast: 'Strike' at: bob position) } ]
 				 in: battle)
 		equals: #( false false true )
+]
+
+{ #category : 'tests' }
+SkAITest >> testAHaltLeftInAnAIStopsItAndOpensNoDebugger [
+	"Without a window, an unhandled Halt would quit the image."
+
+	| battle |
+	battle := self duel.
+	battle control: 'Ann' with: (self playedBy: [ :turn :ai |
+				 turn moveTo: 2 @ 1.
+				 Halt now: 'look' ]).
+	self
+		assert: ((self linesOf: battle play) first: 2)
+		equals: #( 'Ann steps from (1@1) to (2@1), facing east' 'Ann''s AI was stopped: it failed: Halt: look' )
+]
+
+{ #category : 'tests' }
+SkAITest >> testANameThatIsNoStringOfTheSystemStopsTheAI [
+	"Its class could be the player's own, whose code would run in the battle's process."
+
+	| battle |
+	battle := self duel.
+	battle control: 'Ann' with: (self playedBy: [ :turn :ai | turn act: (SkCast fighter: 'Ann' spell: 'Strike' asText at: 3 @ 1) ]).
+	self assert: (self linesOf: battle play) first equals: 'Ann''s AI was stopped: it sent an action the battle does not know'
 ]
 
 { #category : 'tests' }
@@ -406,9 +451,12 @@ SkAITest >> testCellsToCastAreInReadingOrder [
 
 { #category : 'tests' }
 SkAITest >> testEachFighterKeepsItsOwnAIForTheWholeBattle [
+	"Ann, who plays first, dies of exhaustion as her last turn starts: Bob's last turn is that of the round before."
 
 	| battle controller remarks |
-	battle := self duel.
+	battle := self battleOn: #( '00000' ) with: {
+			          (self fighter: 'Ann' team: #red at: 1 @ 1).
+			          (self fighter: 'Bob' team: #blue at: 3 @ 1) }.
 	controller := self playedBy: [ :turn :ai |
 			              ai notes at: #turns put: (ai notes at: #turns ifAbsent: [ 0 ]) + 1.
 			              turn say: 'turn ' , (ai notes at: #turns) printString ].
@@ -416,7 +464,7 @@ SkAITest >> testEachFighterKeepsItsOwnAIForTheWholeBattle [
 	battle control: 'Bob' with: controller.
 	remarks := (self linesOf: battle play) select: [ :each | each includesSubstring: ': turn' ].
 	self assert: (remarks first: 4) equals: #( 'Ann: turn 1' 'Bob: turn 1' 'Ann: turn 2' 'Bob: turn 2' ).
-	self assert: remarks last equals: 'Bob: turn ' , SkBattle maxRounds printString
+	self assert: remarks last equals: 'Bob: turn ' , (battle round - 1) printString
 ]
 
 { #category : 'tests - turn' }
@@ -590,6 +638,22 @@ SkAITest >> testTheBruteWalksThenHitsAsOftenAsItCan [
 	battle playTurn.
 	self assert: (battle fighterNamed: 'Ann') position equals: 4 @ 1.
 	self assert: (battle fighterNamed: 'Bob') hp equals: 2
+]
+
+{ #category : 'tests' }
+SkAITest >> testTheCopyAnAIGetsSharesNothingItCouldChange [
+	"Six rounds of a match with traps, shields, beacons and fog, then every object the battle and its copy both reach: each one is read-only."
+
+	| battle shared |
+	battle := (SkMatch
+		           red: SkTeam snares
+		           blue: SkTeam shell
+		           on: SkArenaMap fen
+		           withFog: true) newBattle.
+	[ battle marks isEmpty or: [ battle round < 3 ] ] whileTrue: [ battle playTurn ].
+	shared := (self objectsReachedFrom: battle) intersection: (self objectsReachedFrom: battle copy).
+	self assert: (shared anySatisfy: [ :each | each class == SkMark ]).
+	self assertEmpty: (shared reject: [ :each | each isReadOnlyObject ])
 ]
 
 { #category : 'tests' }

@@ -87,6 +87,64 @@ SkGameView >> chosen: aKey among: someChoices else: anIndex [
 	^ someChoices at: anIndex
 ]
 
+{ #category : 'drafting' }
+SkGameView >> coachesOf: someSides decide: aDraft then: aBlock [
+	"Have the coaches of someSides decide in aDraft while one of them must, then run aBlock. The coach of a player may think for seconds: meanwhile the window says so, and Menu stops it."
+
+	(someSides allSatisfy: [ :each | (aDraft teamOf: each) coach == SkCoach ]) ifTrue: [
+			aDraft askCoachesOf: someSides.
+			^ aBlock value ].
+	self
+		runJob: ('The coaches think: {1}' format: { aDraft match })
+		doing: [ :say | aDraft askCoachesOf: someSides ]
+		then: [ :result | aBlock value ]
+]
+
+{ #category : 'drafting' }
+SkGameView >> draft: aDraft for: aSide [
+	"Go on with aDraft, where a person decides for aSide: the coach of the other side decides what it must, then the person what they must, until all is decided and the fight starts."
+
+	| view |
+	self coachesOf: { (SkMatch sideAgainst: aSide) } decide: aDraft then: [
+			aDraft isDone
+				ifTrue: [ self fight: (aDraft match draftedAs: aDraft) for: aSide ]
+				ifFalse: [
+						view := (SkDraftView on: aDraft for: aSide)
+							        whenDecidedDo: [ self draft: aDraft for: aSide ];
+							        whenLeftDo: [ self leave: aDraft of: aSide ];
+							        yourself.
+						battleView := nil.
+						self
+							removeChildren;
+							addChild: (self newBarWith: { (SkBattlePanel newLabel: 'Draft: ' , aDraft match printString) });
+							addChild: view ] ]
+]
+
+{ #category : 'jobs' }
+SkGameView >> endJob: aProcess with: aBlock [
+	"aProcess, a job, is over: run aBlock in the window's process, unless the job was stopped since."
+
+	self inUI: [
+			job == aProcess ifTrue: [
+					job := nil.
+					aBlock value ] ]
+]
+
+{ #category : 'actions' }
+SkGameView >> fight: aMatch for: aSide [
+	"Start the fight of aMatch, which is drafted, a person playing the team of aSide, AIs the other. In fog, the person sees what their team sees. Again starts it from the same draft."
+
+	self
+		show: ((SkBattleView on: (aMatch newBattleWithAPersonFor: aSide))
+				 viewer: aSide;
+				 prologue: aMatch draft lines;
+				 yourself)
+		titled: aMatch printString
+		offering: {
+				('Again' -> [ self fight: aMatch for: aSide ]).
+				('New draft' -> [ self play: aSide in: aMatch ]) }
+]
+
 { #category : 'building' }
 SkGameView >> goalsLineOf: aChallenge [
 
@@ -144,6 +202,28 @@ SkGameView >> judge: aBattle of: aChallenge [
 	^ verdict lines
 ]
 
+{ #category : 'drafting' }
+SkGameView >> leave: aDraft of: aSide [
+	"The person leaves the rest of aDraft to the coach of their team, aSide's."
+
+	self coachesOf: #( #red #blue ) decide: aDraft then: [ self fight: (aDraft match draftedAs: aDraft) for: aSide ]
+]
+
+{ #category : 'reports' }
+SkGameView >> lookForDecidingTurnsOf: aReport backTo: aLink [
+	"Look for the turns that decide the match of aReport, saying how it goes, then show the report again with them."
+
+	self
+		runJob: 'Looking for the turns that decide the match'
+		doing: [ :say |
+				aReport tryOtherTurnsDo: [ :try :total |
+						say value: ('Turn {1} of the {2} that {3} played' format: {
+									 try.
+									 total.
+									 aReport losingTeam name }) ] ]
+		then: [ :result | self showReport: aReport backTo: aLink ]
+]
+
 { #category : 'actions' }
 SkGameView >> newAI [
 	"Make an AI from the template, open its code, and show the menu, which lists it."
@@ -164,12 +244,10 @@ SkGameView >> newAIsSection [
 ]
 
 { #category : 'building' }
-SkGameView >> newArenaSection [
+SkGameView >> newArenaSectionOf: teams maps: maps [
 	"The match to choose and play, or why there is none; then the teams that cannot fight and the maps nobody can fight on, and why."
 
-	| teams maps fighting open |
-	teams := SkTeam all.
-	maps := SkArenaMap all.
+	| fighting open |
 	fighting := teams select: [ :each | each canFight ].
 	open := maps select: [ :each | each canBeFoughtOn ].
 	^ self newSection: 'Arena' with: { (fighting isEmpty
@@ -216,20 +294,11 @@ SkGameView >> newChoiceOf: aKey as: aChoice among: someChoices [
 ]
 
 { #category : 'building' }
-SkGameView >> newHeading: aString [
-
-	^ BlTextElement new text: (aString asRopedText
-			   foreground: Color white;
-			   fontSize: 22;
-			   yourself)
-]
-
-{ #category : 'building' }
-SkGameView >> newLadderSection [
-	"The house teams by rating once they are rated, else a button to rate them; then a Rate button for each other team that can fight. Without a map to fight on, there is no ladder."
+SkGameView >> newLadderSectionOf: teams maps: maps [
+	"The house teams by rating once they are rated, else a button to rate them; then a Rate button for each other of teams that can fight. Without a map to fight on, there is no ladder."
 
 	| ladder rows |
-	(SkArenaMap all anySatisfy: [ :each | each canBeFoughtOn ]) ifFalse: [
+	(maps anySatisfy: [ :each | each canBeFoughtOn ]) ifFalse: [
 		^ self newSection: 'Ladder' with: { (self newNote: 'The ladder needs a map to fight on.') } ].
 	ladder := SkLadder default.
 	rows := ladder isRated
@@ -241,7 +310,7 @@ SkGameView >> newLadderSection [
 							          ('{1} teams of the game, every one against every other on each map, on both sides: {2} matches' format: {
 									           ladder houseTeams size.
 									           ladder houseMatchCount })) }) } ].
-	^ self newSection: 'Ladder' with: rows , (self playersTeams collect: [ :each |
+	^ self newSection: 'Ladder' with: rows , ((self playersTeamsAmong: teams) collect: [ :each |
 				   self newRow: {
 						   (TacButton label: 'Rate' do: [ self rate: each ]).
 						   (TacButton label: each name do: [ self showTeam: each ]).
@@ -280,13 +349,17 @@ SkGameView >> newMatchRowAmong: someTeams on: someMaps [
 
 { #category : 'building' }
 SkGameView >> newMenu [
+	"Each team and each map is read once: their methods are the players' code, and a slow one takes its time at each reading."
 
+	| teams maps |
+	teams := SkTeam all.
+	maps := SkArenaMap all.
 	^ self newScreen: {
 			  (self newTitle: 'Skirmish').
-			  self newArenaSection.
-			  self newTeamsSection.
-			  self newLadderSection.
-			  self newTournamentSection.
+			  (self newArenaSectionOf: teams maps: maps).
+			  (self newTeamsSectionOf: teams).
+			  (self newLadderSectionOf: teams maps: maps).
+			  (self newTournamentSectionOf: teams maps: maps).
 			  self newChallengesSection.
 			  self newAIsSection }
 ]
@@ -310,6 +383,21 @@ SkGameView >> newNotesOnTeams: someTeams maps: someMaps [
 						    (', ' join: each problems) }) ])
 ]
 
+{ #category : 'actions' }
+SkGameView >> newReplayViewOf: aResult [
+	"A view of the fight of aResult, as it was."
+
+	^ (SkReplayView replaying: aResult replay)
+		  prologue: aResult match draft lines;
+		  yourself
+]
+
+{ #category : 'reports' }
+SkGameView >> newReportButtonOf: aResult backTo: aLink [
+
+	^ TacButton label: 'Report' do: [ self showReport: (SkMatchReport on: aResult) backTo: aLink ]
+]
+
 { #category : 'building' }
 SkGameView >> newRow: someElements [
 	"Elements side by side, centred on their line."
@@ -323,24 +411,6 @@ SkGameView >> newRow: someElements [
 				  c horizontal matchParent.
 				  c vertical fitContent ];
 		  addChildren: someElements;
-		  yourself
-]
-
-{ #category : 'building' }
-SkGameView >> newRowForChallenge: aChallenge [
-	"A line of the menu: the name of aChallenge, a button to try it, and how far the player got."
-
-	^ BlElement new
-		  layout: (BlLinearLayout horizontal
-				   cellSpacing: 8;
-				   alignCenterLeft;
-				   yourself);
-		  constraintsDo: [ :c |
-				  c horizontal matchParent.
-				  c vertical fitContent ];
-		  addChild: ((SkBattlePanel newLabel: aChallenge name) constraintsDo: [ :c | c horizontal exact: 200 ]);
-		  addChild: (TacButton label: 'Try' do: [ self tryChallenge: aChallenge ]);
-		  addChild: (SkBattlePanel newLabel: (self progressIn: aChallenge) color: SkBattlePanel noteColor);
 		  yourself
 ]
 
@@ -378,18 +448,18 @@ SkGameView >> newSection: aTitle with: someElements [
 		  constraintsDo: [ :c |
 				  c horizontal matchParent.
 				  c vertical fitContent ];
-		  addChild: (self newHeading: aTitle);
+		  addChild: (SkBattlePanel newHeading: aTitle);
 		  addChildren: someElements;
 		  yourself
 ]
 
 { #category : 'building' }
-SkGameView >> newTeamsSection [
-	"New team, which opens the team builder on a new team; then each team of the players, with Edit, which opens it in the builder."
+SkGameView >> newTeamsSectionOf: teams [
+	"New team, which opens the team builder on a new team; then each of teams that the players can edit, with Edit, which opens it in the builder."
 
 	^ self newSection: 'Teams' with: { (self newRow:
 			   { (TacButton label: 'New team' do: [ self showBuilderOf: (SkTeamDraft newIn: newTeamsClass package: newAIsPackage) ]) }) }
-		  , (self teamsToEdit collect: [ :each |
+		  , ((self teamsToEditAmong: teams) collect: [ :each |
 					   self newRow: {
 							   (SkBattlePanel newLabel: each name).
 							   (TacButton label: 'Edit' do: [ self showBuilderOf: (SkTeamDraft editing: each) ]).
@@ -408,13 +478,13 @@ SkGameView >> newTitle: aString [
 ]
 
 { #category : 'building' }
-SkGameView >> newTournamentSection [
+SkGameView >> newTournamentSectionOf: teams maps: maps [
 
 	| fighting |
-	fighting := SkTeam all select: [ :each | each canFight ].
+	fighting := teams select: [ :each | each canFight ].
 	fighting size < 2 ifTrue: [
 		^ self newSection: 'Tournament' with: { (self newNote: 'A tournament needs two teams that can fight.') } ].
-	(SkArenaMap all anySatisfy: [ :each | each canBeFoughtOn ]) ifFalse: [
+	(maps anySatisfy: [ :each | each canBeFoughtOn ]) ifFalse: [
 		^ self newSection: 'Tournament' with: { (self newNote: 'A tournament needs a map to fight on.') } ].
 	^ self newSection: 'Tournament' with: { (self newRow: {
 				   (TacButton label: 'Run' do: [ self runTournament ]).
@@ -430,23 +500,18 @@ SkGameView >> picture [
 
 { #category : 'actions' }
 SkGameView >> play: aSide in: aMatch [
-	"Start aMatch, a person playing the team of aSide, AIs the other. In fog, the person sees what their team sees."
+	"A person plays the team of aSide in aMatch, AIs the other: first its draft, then the fight."
 
-	self
-		show: ((SkBattleView on: (aMatch newBattleWithAPersonFor: aSide))
-				 viewer: aSide;
-				 yourself)
-		titled: aMatch printString
-		offering: { ('Again' -> [ self play: aSide in: aMatch ]) }
+	self draft: aMatch newDraft for: aSide
 ]
 
 { #category : 'accessing' }
-SkGameView >> playersTeams [
-	"The teams that can fight, but for the house teams."
+SkGameView >> playersTeamsAmong: teams [
+	"Those of teams that can fight, but for the house teams."
 
 	| houseNames |
 	houseNames := SkTeam houseTeams collect: [ :each | each name ].
-	^ SkTeam all select: [ :each | each canFight and: [ (houseNames includes: each name) not ] ]
+	^ teams select: [ :each | each canFight and: [ (houseNames includes: each name) not ] ]
 ]
 
 { #category : 'actions' }
@@ -482,6 +547,21 @@ SkGameView >> progressOf: aNumber in: aTotal last: aResult [
 			  aNumber.
 			  aTotal.
 			  aResult printString }
+]
+
+{ #category : 'actions' }
+SkGameView >> putInPicture: aReplayView titled: aString [
+	"Show aReplayView in a panel over what I show, instead of the one there. Popped out, its fight offers nothing once over."
+
+	picture ifNotNil: [ :old | old close ].
+	battleView := aReplayView.
+	picture := (TacPictureInPicture titled: aString showing: aReplayView)
+		           extent: 760 @ 480;
+		           whenPoppingOutDo: [ :window |
+				           aReplayView forgetEndOffers.
+				           opening value: window ];
+		           yourself.
+	picture showOver: self
 ]
 
 { #category : 'initialization' }
@@ -538,12 +618,14 @@ SkGameView >> rateHouseTeams [
 
 { #category : 'actions' }
 SkGameView >> run: aChallenge [
-	"Run aChallenge with the AIs as chosen, as Watch does. Once it ends, the panel shows its verdict, which I keep if it is the best so far and the fight is one run of the AIs' code: a fight that played on after their code changed, or whose turn was debugged, mixes two versions of it."
+	"Run aChallenge with the AIs as chosen, as Watch does. Once it ends, the panel shows its verdict, which I keep if it is the best so far and the fight is one run of the AIs' code: a fight during which their code changed, or that played on after it did, or whose turn was debugged, mixes two versions of it."
 
-	| view |
-	view := SkReplayView live: ((aChallenge replayWithAIs: (self aisOf: aChallenge) of: #(  )) branchAt: 0).
+	| view ais code |
+	ais := (self aisOf: aChallenge) copy.
+	code := ais collect: [ :each | each playingMethods ].
+	view := SkReplayView live: ((aChallenge replayWithAIs: ais of: #(  )) branchAt: 0).
 	view whenOverShow: [ :battle |
-			view isOneRun
+			(view isOneRun and: [ code = (ais collect: [ :each | each playingMethods ]) ])
 				ifTrue: [ self judge: battle of: aChallenge ]
 				ifFalse: [ (aChallenge verdictOf: battle) lines , #( 'Not counted: the AIs changed during the fight.' ) ] ].
 	self show: view titled: aChallenge name offering: {
@@ -553,7 +635,7 @@ SkGameView >> run: aChallenge [
 
 { #category : 'jobs' }
 SkGameView >> runJob: aString doing: aBlock then: aDoneBlock [
-	"Run aBlock, which takes a block to say how it goes, then aDoneBlock with what aBlock answers. In a space, aBlock runs in a process of its own, below the window's, so that the window is drawn meanwhile: the screen says aString and how it goes, and its Menu button stops the job. Out of a space, as in tests, it runs at once."
+	"Run aBlock, which takes a block to say how it goes, then aDoneBlock with what aBlock answers. In a space, aBlock runs in a process of its own, below the window's, so that the window is drawn meanwhile: the screen says aString and how it goes, and its Menu button stops the job: aDoneBlock does not run then, even if aBlock just ended. Out of a space, as in tests, it runs at once."
 
 	| progress say |
 	self isAttachedToSceneGraph ifFalse: [ ^ aDoneBlock value: (aBlock value: [ :text |  ]) ].
@@ -572,7 +654,7 @@ SkGameView >> runJob: aString doing: aBlock then: aDoneBlock [
 	battleView := nil.
 	self
 		removeChildren;
-		addChild: (self newBarWith: { (TacButton label: 'Menu' do: [ self showMenu ]) });
+		addChild: (self newBarWith: #(  ));
 		addChild: (self newScreen: {
 						 (self newTitle: aString).
 						 progress }).
@@ -580,13 +662,13 @@ SkGameView >> runJob: aString doing: aBlock then: aDoneBlock [
 		       [
 			       | result |
 			       result := aBlock value: say.
-			       self inUI: [
-					       job := nil.
-					       aDoneBlock value: result ] ]
+			       self endJob: Processor activeProcess with: [ aDoneBlock value: result ] ]
 			       on: Error
 			       do: [ :error |
 					       say value: 'Stopped: ' , error description.
-					       self inUI: [ job := nil ] ] ] forkAt: Processor userBackgroundPriority named: 'Skirmish: ' , aString
+					       self endJob: Processor activeProcess with: [ ] ] ]
+		       forkAt: Processor userBackgroundPriority
+		       named: 'Skirmish: ' , aString
 ]
 
 { #category : 'actions' }
@@ -659,7 +741,7 @@ SkGameView >> showMenu [
 
 { #category : 'showing' }
 SkGameView >> showRating: aRatedTeam [
-	"Its rating, where it stands among the house teams, then each match with a button to watch its replay in a panel over the screen."
+	"Its rating, where it stands among the house teams, then each match with a button to watch its replay in a panel over the screen and one to read its report."
 
 	| ladder standing ranked |
 	ladder := SkLadder default.
@@ -690,15 +772,47 @@ SkGameView >> showRating: aRatedTeam [
 						 (self newSection: 'Matches' with: (aRatedTeam results collect: [ :each |
 											   self newRow: {
 														   (TacButton label: 'Watch' do: [ self watchInPicture: each ]).
+														   (self newReportButtonOf: each backTo: 'Rating' -> [ self showRating: aRatedTeam ]).
 														   (SkBattlePanel newLabel: each printString) } ])) })
+]
+
+{ #category : 'reports' }
+SkGameView >> showReport: aReport backTo: aLink [
+	"The report of a match (see SkReportView). aLink, as name -> block, shows again the screen that the person came from. The fights they ask to see show in a panel over the report."
+
+	| view |
+	view := (SkReportView on: aReport)
+		        whenWatchingDo: [ :result :skipped :title | self watchInPicture: result titled: title from: skipped ];
+		        whenLookingDo: [ self lookForDecidingTurnsOf: aReport backTo: aLink ];
+		        yourself.
+	battleView := nil.
+	self
+		removeChildren;
+		addChild: (self newBarWith: { (TacButton label: aLink key do: aLink value) });
+		addChild: (self newScreen: {
+						 (self newTitle: aReport result match printString).
+						 view })
+]
+
+{ #category : 'reports' }
+SkGameView >> showReportOfFight: aResult [
+	"The report of a fight watched, whose bar leads back to the fight."
+
+	self showReport: (SkMatchReport on: aResult) backTo: 'Fight' -> [ self watchReplayOf: aResult ]
 ]
 
 { #category : 'showing' }
 SkGameView >> showTeam: aTeam [
-	"Each character of aTeam: its figure, its kit, its build and its AI, with a button to open the AI's code."
+	"Each character of aTeam: its figure, its kit, its build and its AI, with a button to open the AI's code. Then its coach, if it is not the plain one."
 
-	| color |
+	| color coach |
 	color := SkBoardMap namedTeamColors at: #red.
+	coach := aTeam coach == SkCoach
+		         ifTrue: [ #(  ) ]
+		         ifFalse: [
+				         { (self newRow: {
+						          (TacButton label: 'Browse' do: [ browseAction value: aTeam coach ]).
+						          (SkBattlePanel newLabel: 'Coached by ' , aTeam coach name) }) } ].
 	battleView := nil.
 	self
 		removeChildren;
@@ -707,12 +821,12 @@ SkGameView >> showTeam: aTeam [
 									  self newRow: {
 												  ((SkArt figureOf: each kitName team: color) asElementOfHeight: 64).
 												  (TacButton label: 'Browse' do: [ browseAction value: each aiClass ]).
-												  (SkBattlePanel newLabel: each description) } ]))
+												  (SkBattlePanel newLabel: each description) } ]) , coach)
 ]
 
 { #category : 'showing' }
 SkGameView >> showTournament: aTournament [
-	"The standings of aTournament, which has run, then each result with a button to watch its replay."
+	"The standings of aTournament, which has run, then each result with a button to watch its replay and one to read its report."
 
 	battleView := nil.
 	self
@@ -727,6 +841,7 @@ SkGameView >> showTournament: aTournament [
 						 (self newSection: 'Matches' with: (aTournament results collect: [ :each |
 											   self newRow: {
 														   (TacButton label: 'Watch' do: [ self watchReplayOf: each ]).
+														   (self newReportButtonOf: each backTo: 'Tournament' -> [ self showTournament: aTournament ]).
 														   (SkBattlePanel newLabel: each printString) } ])) })
 ]
 
@@ -740,10 +855,10 @@ SkGameView >> stopJob [
 ]
 
 { #category : 'accessing' }
-SkGameView >> teamsToEdit [
-	"The teams the builder can edit, but for those of the game itself: the players'."
+SkGameView >> teamsToEditAmong: teams [
+	"Those of teams the builder can edit, but for those of the game itself: the players'."
 
-	^ SkTeam all select: [ :each | (SkTeamDraft canEdit: each) and: [ each method package ~= SkTeam package ] ]
+	^ teams select: [ :each | (SkTeamDraft canEdit: each) and: [ each method package ~= SkTeam package ] ]
 ]
 
 { #category : 'actions' }
@@ -772,41 +887,55 @@ SkGameView >> tryChallenge: aChallenge [
 
 { #category : 'actions' }
 SkGameView >> watch: aMatch [
-	"Start aMatch, its AIs playing both teams. The person can pause it, step it, go back, play on from any turn and debug a turn (see SkReplayView)."
+	"Draft aMatch, then start it, its AIs playing both teams. The person can pause it, step it, go back, play on from any turn and debug a turn (see SkReplayView)."
 
-	self
-		show: (SkReplayView live: ((aMatch replayOf: #(  )) branchAt: 0))
-		titled: aMatch printString
-		offering: { ('Again' -> [ self watch: aMatch ]) }
+	| draft |
+	draft := aMatch newDraft.
+	self coachesOf: #( #red #blue ) decide: draft then: [ self watchDrafted: (aMatch draftedAs: draft) ]
+]
+
+{ #category : 'actions' }
+SkGameView >> watchDrafted: aMatch [
+	"Start aMatch, which is drafted, its AIs playing both teams. The report offered at its end is that of the fight as it then went: the person may have gone back and played on."
+
+	| view |
+	view := (SkReplayView live: ((aMatch replayOf: #(  )) branchAt: 0))
+		        prologue: aMatch draft lines;
+		        yourself.
+	self show: view titled: aMatch printString offering: {
+			('Again' -> [ self watchDrafted: aMatch ]).
+			('Report' -> [ self showReportOfFight: (SkMatchResult match: aMatch battle: view battle record: view replay record asArray) ]) }
 ]
 
 { #category : 'actions' }
 SkGameView >> watchInPicture: aResult [
-	"Watch the fight of aResult again, as it was, in a panel over what I show. Another one replaces it. Popped out, the fight offers nothing once over."
+	"Watch the fight of aResult again, as it was, in a panel over what I show."
 
 	| view |
-	picture ifNotNil: [ :old | old close ].
-	view := SkReplayView replaying: aResult replay.
+	view := self newReplayViewOf: aResult.
 	view whenOverOffer: 'Again' do: [ self watchInPicture: aResult ].
-	battleView := view.
-	picture := (TacPictureInPicture titled: aResult match printString showing: view)
-		           extent: 760 @ 480;
-		           whenPoppingOutDo: [ :window |
-				           view forgetEndOffers.
-				           opening value: window ];
-		           yourself.
-	picture showOver: self.
+	self putInPicture: view titled: aResult match printString.
 	view start
+]
+
+{ #category : 'actions' }
+SkGameView >> watchInPicture: aResult titled: aString from: aNumber [
+	"Show the fight of aResult, as it was after aNumber turns, in a panel over what I show. It waits there: a person steps it, runs it, or debugs the next turn."
+
+	| view |
+	view := self newReplayViewOf: aResult.
+	view whenOverOffer: 'Again' do: [ self watchInPicture: aResult titled: aString from: aNumber ].
+	self putInPicture: view titled: aString.
+	view showTurn: aNumber
 ]
 
 { #category : 'actions' }
 SkGameView >> watchReplayOf: aResult [
 	"Watch the fight of aResult again as it was: its AIs do not run again, unless the person plays on from a turn."
 
-	self
-		show: (SkReplayView replaying: aResult replay)
-		titled: aResult match printString
-		offering: { ('Again' -> [ self watchReplayOf: aResult ]) }
+	self show: (self newReplayViewOf: aResult) titled: aResult match printString offering: {
+			('Again' -> [ self watchReplayOf: aResult ]).
+			('Report' -> [ self showReportOfFight: aResult ]) }
 ]
 
 { #category : 'initialization' }

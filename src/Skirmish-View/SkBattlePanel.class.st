@@ -48,6 +48,16 @@ SkBattlePanel class >> maxLogLines [
 ]
 
 { #category : 'building' }
+SkBattlePanel class >> newHeading: aString [
+	"Answer the heading of a section of a screen."
+
+	^ BlTextElement new text: (aString asRopedText
+			   foreground: Color white;
+			   fontSize: 22;
+			   yourself)
+]
+
+{ #category : 'building' }
 SkBattlePanel class >> newLabel: aString [
 	"Answer a line of white text."
 

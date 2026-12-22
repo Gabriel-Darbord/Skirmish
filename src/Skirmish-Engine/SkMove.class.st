@@ -20,6 +20,12 @@ SkMove class >> fighter: aName to: aCell [
 	^ (self fighter: aName) setDestination: aCell
 ]
 
+{ #category : 'instance creation' }
+SkMove class >> fromFields: someFields [
+
+	^ self fighter: someFields first to: someFields second
+]
+
 { #category : 'battle' }
 SkMove >> applyIn: aBattle [
 

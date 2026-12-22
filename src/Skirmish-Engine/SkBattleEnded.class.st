@@ -1,5 +1,5 @@
 "
-The battle ended in a round: a team won, or, after the last round, it is a draw and there is no winner.
+The battle ended in a round: a team won, or it is a draw and there is no winner.
 "
 Class {
 	#name : 'SkBattleEnded',
@@ -43,7 +43,7 @@ SkBattleEnded >> beOnPoints [
 
 { #category : 'printing' }
 SkBattleEnded >> describeOn: aStream [
-	"A draw comes after the last round, or in any round when a blast leaves nobody alive, or when both teams have the same points."
+	"A draw comes when a blast leaves nobody alive, or when both teams reach the goal with the same points."
 
 	self isDraw ifTrue: [
 			aStream nextPutAll: 'Draw'.

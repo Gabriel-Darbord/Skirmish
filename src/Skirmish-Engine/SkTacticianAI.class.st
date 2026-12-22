@@ -31,6 +31,15 @@ SkTacticianAI class >> statusWorths [
 			  (#rooted -> [ :status :fighter | -3 * status turns ]) }
 ]
 
+{ #category : 'scoring' }
+SkTacticianAI >> balanceOf: aBattle for: aTeam [
+	"How far ahead aTeam is in aBattle, between two turns: the worth of its living fighters minus that of the others, and of the beacons the teams hold."
+
+	^ aBattle beacons
+		  inject: (self worthOfFightersIn: aBattle for: aTeam)
+		  into: [ :sum :cell | sum + (self worthOfBeaconHeldBy: (aBattle holderOfBeaconAt: cell) for: aTeam) ]
+]
+
 { #category : 'planning' }
 SkTacticianAI >> castsIn: aBattle in: aTurn [
 	"The casts that aBattle would take from me, other than leaps, at the cells where a cast changes something (see cellsWorthHitting:in:by:)."
@@ -185,12 +194,13 @@ SkTacticianAI >> stepsFrom: aCell to: anotherCell on: aTerrain [
 
 { #category : 'moving' }
 SkTacticianAI >> takePlaceIn: aTurn [
-	"With MP left, stay on a beacon my team does not hold, or end my turn on one I can reach. Else move to the cell nearest to where I would like to stand (see cellsAwayOf:in:), staying put on a tie, and never onto a ground that would harm me. When I see no enemy, search. Note it on the board."
+	"With MP left, stay on a beacon my team does not hold, or end my turn on one I can reach. Else move to the cell nearest to where I would like to stand (see cellsAwayOf:in:), staying put on a tie. Never go onto a ground that would harm me, be it a beacon's. When I see no enemy, search. Note it on the board."
 
-	| cells best |
+	| safe best |
 	(aTurn isOver or: [ aTurn me mp = 0 ]) ifTrue: [ ^ self ].
 	(aTurn beaconsToTake includes: aTurn me position) ifTrue: [ ^ self ].
-	aTurn destinations
+	safe := (aTurn destinations reject: [ :each | aTurn battle isHarmful: each for: aTurn me team ]) asArray.
+	safe
 		detect: [ :each | aTurn beaconsToTake includes: each ]
 		ifFound: [ :beacon |
 				aTurn note: 'take' at: beacon.
@@ -198,8 +208,7 @@ SkTacticianAI >> takePlaceIn: aTurn [
 		ifNone: [ ].
 	self rememberEnemiesIn: aTurn.
 	aTurn enemies ifEmpty: [ ^ self searchIn: aTurn ].
-	cells := { aTurn me position } , (aTurn destinations reject: [ :each | aTurn battle isHarmful: each for: aTurn me team ]) asArray.
-	best := cells detectMin: [ :each | self cellsAwayOf: each in: aTurn ].
+	best := { aTurn me position } , safe detectMin: [ :each | self cellsAwayOf: each in: aTurn ].
 	best = aTurn me position ifTrue: [ ^ self ].
 	aTurn note: 'stand' at: best.
 	aTurn moveTo: best
@@ -211,11 +220,7 @@ SkTacticianAI >> worthOf: aBattle in: aTurn [
 
 	| me worth |
 	me := aBattle fighterNamed: aTurn me name.
-	worth := aBattle livingFighters inject: 0 into: [ :sum :each |
-			         (each isEnemyOf: me)
-				         ifTrue: [ sum - (self worthOfEnemy: each) ]
-				         ifFalse: [ sum + (self worthOfAlly: each) ] ].
-	worth := worth + (self worthOfBeaconsIn: aBattle for: me).
+	worth := (self worthOfFightersIn: aBattle for: me team) + (self worthOfBeaconsIn: aBattle for: me).
 	aBattle winner = me team ifTrue: [ ^ worth + 1000 ].
 	(aBattle isOver and: [ aBattle isDraw not ]) ifTrue: [ ^ worth - 1000 ].
 	^ worth
@@ -229,18 +234,25 @@ SkTacticianAI >> worthOfAlly: aFighter [
 ]
 
 { #category : 'scoring' }
+SkTacticianAI >> worthOfBeaconHeldBy: aTeamOrNil for: aTeam [
+	"A beacon is worth 6 to the team that holds it, which is what the other team misses. One that nobody holds is worth nothing."
+
+	aTeamOrNil ifNil: [ ^ 0 ].
+	^ aTeamOrNil = aTeam
+		  ifTrue: [ 6 ]
+		  ifFalse: [ -6 ]
+]
+
+{ #category : 'scoring' }
 SkTacticianAI >> worthOfBeaconsIn: aBattle for: aFighter [
-	"Each beacon is worth 6 to the team that holds it, and to aFighter's team when aFighter stands on it, since it takes it as its turn ends."
+	"What the beacons are worth to aFighter's team. One that aFighter stands on counts as its team's, since it takes it as its turn ends."
 
 	^ aBattle beacons inject: 0 into: [ :sum :cell |
 			  | holder |
 			  holder := aFighter position = cell
 				            ifTrue: [ aFighter team ]
 				            ifFalse: [ aBattle holderOfBeaconAt: cell ].
-			  holder ifNil: [ sum ] ifNotNil: [
-					  holder = aFighter team
-						  ifTrue: [ sum + 6 ]
-						  ifFalse: [ sum - 6 ] ] ]
+			  sum + (self worthOfBeaconHeldBy: holder for: aFighter team) ]
 ]
 
 { #category : 'scoring' }
@@ -257,6 +269,16 @@ SkTacticianAI >> worthOfFighter: aFighter [
 	| alive |
 	alive := 10 + (self damagePerTurnOf: aFighter).
 	^ aFighter hp + (alive * (aFighter hp / aFighter maxHp) sqrt) + (self worthOfStatusesOf: aFighter)
+]
+
+{ #category : 'scoring' }
+SkTacticianAI >> worthOfFightersIn: aBattle for: aTeam [
+	"The worth of the living fighters of aTeam minus that of the others."
+
+	^ aBattle livingFighters inject: 0 into: [ :sum :each |
+			  each team = aTeam
+				  ifTrue: [ sum + (self worthOfAlly: each) ]
+				  ifFalse: [ sum - (self worthOfEnemy: each) ] ]
 ]
 
 { #category : 'scoring' }

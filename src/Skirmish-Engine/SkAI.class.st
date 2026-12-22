@@ -51,6 +51,13 @@ SkAI class >> newAIIn: aPackageName [
 	^ aiClass
 ]
 
+{ #category : 'accessing' }
+SkAI class >> playingMethods [
+	"The methods I play with: mine and those of my superclasses below SkAI, on both sides. Two answers are equal while none of them changed."
+
+	^ (self withAllSuperclasses copyUpTo: SkAI) flatCollect: [ :each | each methods , each class methods ] as: Set
+]
+
 { #category : 'writing AIs' }
 SkAI class >> templateSource [
 	"The playTurn: of a new AI: walk to the nearest enemy and hit it with every damaging spell, as often as the AP allow. In fog, with no enemy in sight, scout."

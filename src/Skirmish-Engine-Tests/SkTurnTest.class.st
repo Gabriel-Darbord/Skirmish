@@ -1,5 +1,5 @@
 "
-I test the turns: the start of a battle, the turn order, refills, rounds, the 20 actions of a turn and the draw after 50 rounds.
+I test the turns: the start of a battle, the turn order, refills, rounds, and the 20 actions of a turn.
 "
 Class {
 	#name : 'SkTurnTest',
@@ -51,6 +51,30 @@ SkTurnTest >> testANewRoundStartsAfterTheLastFighter [
 	events := battle apply: (SkEndTurn fighter: 'Bob').
 	self assert: (self linesOf: events) equals: #( 'Bob ends the turn' 'Round 2: Ann starts the turn with 6 AP and 3 MP' ).
 	self assert: battle round equals: 2
+]
+
+{ #category : 'tests' }
+SkTurnTest >> testARoundEndsWithTheLastLivingFighter [
+	"Bob, last in the turn order, is dead: the round ends with Cy's turn."
+
+	| ann battle |
+	ann := (self fighter: 'Ann' team: #red at: 1 @ 1)
+		       addSpell: (SkSpell
+				        named: 'Smite'
+				        cost: 3
+				        range: 1
+				        to: 1
+				        damage: 10);
+		       yourself.
+	battle := self battleOn: #( '0000' ) with: {
+			          ann.
+			          (self fighter: 'Cy' team: #blue at: 4 @ 1).
+			          (self fighter: 'Bob' team: #blue at: 2 @ 1) }.
+	battle apply: (SkCast fighter: 'Ann' spell: 'Smite' at: 2 @ 1).
+	battle apply: (SkEndTurn fighter: 'Ann').
+	self
+		assert: (self linesOf: (battle apply: (SkEndTurn fighter: 'Cy')))
+		equals: #( 'Cy ends the turn' 'Round 2: Ann starts the turn with 6 AP and 3 MP' )
 ]
 
 { #category : 'tests' }
@@ -305,51 +329,6 @@ SkTurnTest >> testRejectionsStayOutOfTheLog [
 ]
 
 { #category : 'tests' }
-SkTurnTest >> testTheFightIsADrawAfterFiftyRounds [
-
-	| battle events |
-	battle := self battleOn: #( '000' ) with: {
-			          (self fighter: 'Ann' team: #red at: 1 @ 1).
-			          (self fighter: 'Bob' team: #blue at: 3 @ 1) }.
-	battle control: 'Ann' with: (TacAIController ai: SkIdleAI).
-	battle control: 'Bob' with: (TacAIController ai: SkIdleAI).
-	events := battle play.
-	self assert: (self linesOf: (events last: 2)) equals: #( 'Bob ends the turn' 'Draw in round 50' ).
-	self assert: (events count: [ :each | each class = SkTurnStarted ]) equals: 99.
-	self assert: (battle log count: [ :each | each class = SkTurnStarted ]) equals: 100.
-	self assert: battle isOver.
-	self assert: battle isDraw.
-	self assert: battle round equals: 50.
-	self assert: battle winner equals: nil.
-	self assert: events last isDraw
-]
-
-{ #category : 'tests' }
-SkTurnTest >> testTheLastRoundEndsWithTheLastLivingFighter [
-
-	| ann battle |
-	ann := (self fighter: 'Ann' team: #red at: 1 @ 1)
-		       addSpell: (SkSpell
-				        named: 'Smite'
-				        cost: 3
-				        range: 1
-				        to: 1
-				        damage: 10);
-		       yourself.
-	battle := self battleOn: #( '0000' ) with: {
-			          ann.
-			          (self fighter: 'Cy' team: #blue at: 4 @ 1).
-			          (self fighter: 'Bob' team: #blue at: 2 @ 1) }.
-	battle apply: (SkCast fighter: 'Ann' spell: 'Smite' at: 2 @ 1).
-	49 timesRepeat: [
-			battle apply: (SkEndTurn fighter: 'Ann').
-			battle apply: (SkEndTurn fighter: 'Cy') ].
-	self assert: battle round equals: 50.
-	battle apply: (SkEndTurn fighter: 'Ann').
-	self assert: (self linesOf: (battle apply: (SkEndTurn fighter: 'Cy'))) equals: #( 'Cy ends the turn' 'Draw in round 50' )
-]
-
-{ #category : 'tests' }
 SkTurnTest >> testTheLogOpensWithTheFirstTurn [
 
 	| battle |
@@ -375,16 +354,13 @@ SkTurnTest >> testTheTwentyActionLimitStopsAnAIThatNeverEndsItsTurn [
 			          ((self fighter: 'Ann' team: #red at: 1 @ 1)
 				           addSpell: wave;
 				           yourself).
-			          ((self fighter: 'Bob' team: #blue at: 3 @ 1)
-				           addSpell: wave;
-				           yourself) }.
+			          (self fighter: 'Bob' team: #blue at: 3 @ 1) }.
 	battle control: 'Ann' with: (self playedBy: [ :turn :ai | [ true ] whileTrue: [ turn cast: 'Wave' at: turn me position ] ]).
-	battle control: 'Bob' with: (self playedBy: [ :turn :ai | [ true ] whileTrue: [ turn cast: 'Wave' at: turn me position ] ]).
-	events := battle play.
-	self assert: (events count: [ :each | each class = SkSpellCast ]) equals: 2 * 50 * 20.
+	events := battle playTurn.
+	self assert: (events count: [ :each | each class = SkSpellCast ]) equals: 20.
 	self
 		assert: (self linesOf: (events last: 3))
-		equals: #( 'Bob casts Wave at (3@1), facing south' 'Bob ends the turn' 'Draw in round 50' )
+		equals: #( 'Ann casts Wave at (1@1), facing south' 'Ann ends the turn' 'Round 1: Bob starts the turn with 6 AP and 3 MP' )
 ]
 
 { #category : 'tests' }

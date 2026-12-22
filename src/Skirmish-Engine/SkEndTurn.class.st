@@ -11,6 +11,12 @@ Class {
 	#tag : 'Actions'
 }
 
+{ #category : 'instance creation' }
+SkEndTurn class >> fromFields: someFields [
+
+	^ self fighter: someFields first
+]
+
 { #category : 'battle' }
 SkEndTurn >> applyIn: aBattle [
 

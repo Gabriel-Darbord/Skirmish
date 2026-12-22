@@ -32,7 +32,8 @@ Class {
 		'viewer',
 		'isBoardStale',
 		'isLogStale',
-		'floats'
+		'floats',
+		'prologue'
 	],
 	#category : 'Skirmish-View',
 	#package : 'Skirmish-View'
@@ -148,7 +149,7 @@ SkBattleView >> drawLog [
 
 	isLogStale ifFalse: [ ^ self ].
 	isLogStale := false.
-	panel showLog: self logLines
+	self showWholeLog
 ]
 
 { #category : 'accessing' }
@@ -165,17 +166,6 @@ SkBattleView >> endTurn [
 	self isWaitingForPerson ifFalse: [ ^ self ].
 	self forgetNotes.
 	self act: (SkEndTurn fighter: battle currentFighter name)
-]
-
-{ #category : 'initialization' }
-SkBattleView >> fitBoard [
-	"Zoom the board to fill most of its viewport, and centre it. The person can zoom and pan it, until the viewport changes size."
-
-	| zoom |
-	viewport resetView.
-	zoom := (viewport extent x / board extent x min: viewport extent y / board extent y) * 0.9.
-	viewport zoomBy: zoom at: 0 @ 0.
-	viewport panBy: viewport extent - (board extent * viewport zoom) / 2
 ]
 
 { #category : 'effects' }
@@ -237,6 +227,7 @@ SkBattleView >> initialize [
 	pending := OrderedCollection new.
 	endOffers := OrderedCollection new.
 	endNotes := [ :aBattle | #(  ) ].
+	prologue := #(  ).
 	isPlaying := false.
 	isSliding := false.
 	isTurnDue := false.
@@ -450,6 +441,14 @@ SkBattleView >> pointsLines [
 	^ { board map pointsLine }
 ]
 
+{ #category : 'initialization' }
+SkBattleView >> prologue: someLines [
+	"Have the log start with someLines, which say what came before the battle, such as its draft."
+
+	prologue := someLines.
+	self showWholeLog
+]
+
 { #category : 'panel' }
 SkBattleView >> refreshButtons [
 
@@ -493,13 +492,7 @@ SkBattleView >> setBattle: aBattle [
 	board := SkBoardElement new
 		         whenCellClickedDo: [ :cell | self clickCell: cell ];
 		         yourself.
-	viewport := IsoMapView new
-		            mapElement: board;
-		            constraintsDo: [ :c |
-				            c horizontal matchParent.
-				            c vertical matchParent ];
-		            yourself.
-	viewport addEventHandlerOn: BlElementExtentChangedEvent do: [ :event | self fitBoard ].
+	viewport := board newViewport.
 	panel := SkBattlePanel new.
 	self addChildren: {
 			self newBoardColumn.
@@ -509,14 +502,14 @@ SkBattleView >> setBattle: aBattle [
 
 { #category : 'playing' }
 SkBattleView >> showBattleAsItIs [
-	"Show the battle as it is now, with its whole log, and forget the events not played back yet. In fog, the log keeps only what the side shown knows (see logLines)."
+	"Show the battle as it is now, with its whole log, and forget the events not played back yet."
 
 	pending removeAll.
 	isSliding := false.
 	board map: ((SkBoardMap battle: battle)
 			 viewer: viewer;
 			 yourself).
-	panel showLog: self logLines.
+	self showWholeLog.
 	battle isOver ifTrue: [ ^ self showEnd: battle log last ].
 	self
 		startTurnOf: battle currentFighter
@@ -692,6 +685,15 @@ SkBattleView >> showTurnStart: aTurnStarted [
 		round: aTurnStarted round
 		ap: aTurnStarted ap
 		mp: aTurnStarted mp
+]
+
+{ #category : 'playing' }
+SkBattleView >> showWholeLog [
+	"Show what came before the battle, then its log. In fog, the log keeps only what the side shown knows (see logLines)."
+
+	panel showLog: #(  ).
+	prologue do: [ :each | panel addLogNote: each ].
+	self logLines do: [ :each | panel addLogLine: each ]
 ]
 
 { #category : 'playing' }

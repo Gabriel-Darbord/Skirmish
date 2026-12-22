@@ -7,7 +7,7 @@ A click changes the draft and shows again the card it changed, and the status; t
 "
 Class {
 	#name : 'SkTeamBuilder',
-	#superclass : 'BlElement',
+	#superclass : 'SkPartView',
 	#instVars : [
 		'draft',
 		'status',
@@ -54,6 +54,14 @@ SkTeamBuilder class >> readyColor [
 	^ Color r: 0.55 g: 0.85 b: 0.55
 ]
 
+{ #category : 'actions' }
+SkTeamBuilder >> addReserve [
+
+	draft addReserve.
+	saveLine := ''.
+	self fill
+]
+
 { #category : 'building' }
 SkTeamBuilder >> button: aLabel of: aCharacterDraft do: aBlock [
 
@@ -82,22 +90,25 @@ SkTeamBuilder >> cards [
 	^ cards
 ]
 
-{ #category : 'building' }
-SkTeamBuilder >> column: someElements [
-
-	^ BlElement new
-		  layout: (BlLinearLayout vertical cellSpacing: 8);
-		  constraintsDo: [ :c |
-				  c horizontal fitContent.
-				  c vertical fitContent ];
-		  addChildren: someElements;
-		  yourself
-]
-
 { #category : 'accessing' }
 SkTeamBuilder >> draft [
 
 	^ draft
+]
+
+{ #category : 'updating' }
+SkTeamBuilder >> fill [
+	"Show the whole draft: its header, its status, a card for each character, and the button for one more."
+
+	cards := draft characters collect: [ :each | self newCard ] as: Array.
+	self
+		removeChildren;
+		addChild: self newHeader;
+		addChild: status;
+		addChildren: cards;
+		addChild: self newFooter.
+	draft characters do: [ :each | self fillCardOf: each ].
+	self showStatus
 ]
 
 { #category : 'updating' }
@@ -126,7 +137,7 @@ SkTeamBuilder >> fixed: anElement width: aWidth [
 
 { #category : 'building' }
 SkTeamBuilder >> identityOf: aCharacterDraft [
-	"Its figure, its name, its kit and its AI, and what it would be in a fight."
+	"Its figure, its name, its kit and its AI, what it would be in a fight, and a button to take it out of a team that has reserves."
 
 	| fighter |
 	fighter := aCharacterDraft fighter.
@@ -144,13 +155,9 @@ SkTeamBuilder >> identityOf: aCharacterDraft [
 			  (self note: ('HP {1}, initiative {2}, MP {3}' format: {
 						    fighter maxHp.
 						    fighter initiative.
-						    fighter maxMp })) }
-]
-
-{ #category : 'building' }
-SkTeamBuilder >> label: aString [
-
-	^ SkBattlePanel newLabel: aString
+						    fighter maxMp })) } , (draft canRemoveCharacter
+			   ifTrue: [ { (TacButton quietLabel: 'Remove' do: [ self remove: aCharacterDraft ]) } ]
+			   ifFalse: [ #(  ) ])
 ]
 
 { #category : 'building' }
@@ -168,21 +175,38 @@ SkTeamBuilder >> newCard [
 ]
 
 { #category : 'building' }
+SkTeamBuilder >> newFooter [
+	"Add a reserve, while the team has room for one, and what reserves are for."
+
+	| note |
+	note := self note:
+		        'Three characters fight. With reserves, the other team bans one of yours and your coach picks among the others.'.
+	draft canAddReserve ifFalse: [ ^ note ].
+	^ self row: {
+			  (TacButton label: 'Add a reserve' do: [ self addReserve ]).
+			  note }
+]
+
+{ #category : 'building' }
 SkTeamBuilder >> newHeader [
-	"The team's name, and Save."
+	"The team's name, its coach, which a click changes to the next, and Save."
 
 	^ self row: {
 			  (self label: 'Team').
 			  (TacTextField text: draft name width: 260 whenChangedDo: [ :aString |
 					   draft name: aString.
 					   self noteChange ]).
+			  (self label: 'Coach').
+			  (TacButton label: draft coach name do: [ self nextCoach ]).
 			  (TacButton label: 'Save' do: [ self save ]) }
 ]
 
-{ #category : 'building' }
-SkTeamBuilder >> note: aString [
+{ #category : 'actions' }
+SkTeamBuilder >> nextCoach [
 
-	^ SkBattlePanel newLabel: aString color: SkBattlePanel noteColor
+	draft nextCoach.
+	saveLine := ''.
+	self fill
 ]
 
 { #category : 'updating' }
@@ -218,19 +242,12 @@ SkTeamBuilder >> pointsOf: aCharacterDraft [
 						   (self note: (self class hintOf: each)) } ])
 ]
 
-{ #category : 'building' }
-SkTeamBuilder >> row: someElements [
+{ #category : 'actions' }
+SkTeamBuilder >> remove: aCharacterDraft [
 
-	^ BlElement new
-		  layout: (BlLinearLayout horizontal
-				   cellSpacing: 8;
-				   alignCenterLeft;
-				   yourself);
-		  constraintsDo: [ :c |
-				  c horizontal fitContent.
-				  c vertical fitContent ];
-		  addChildren: someElements;
-		  yourself
+	draft remove: aCharacterDraft.
+	saveLine := ''.
+	self fill
 ]
 
 { #category : 'actions' }
@@ -251,18 +268,13 @@ SkTeamBuilder >> setDraft: aDraft [
 	draft := aDraft.
 	saveLine := ''.
 	status := self column: #(  ).
-	cards := draft characters collect: [ :each | self newCard ] as: Array.
 	self
 		layout: (BlLinearLayout vertical cellSpacing: 16);
 		padding: (BlInsets all: 40);
 		constraintsDo: [ :c |
 				c horizontal matchParent.
-				c vertical fitContent ];
-		addChild: self newHeader;
-		addChild: status;
-		addChildren: cards.
-	draft characters do: [ :each | self fillCardOf: each ].
-	self showStatus
+				c vertical fitContent ].
+	self fill
 ]
 
 { #category : 'updating' }

@@ -67,6 +67,17 @@ SkCharacter >> buildProblemsFor: aKit into: problems [
 						 each } ])
 ]
 
+{ #category : 'copying' }
+SkCharacter >> copyPlayedBy: anAIClassOrNil [
+	"A character like me played by anAIClassOrNil, that shares nothing that changes with me."
+
+	^ self class new
+		  setName: name copy
+		  kitName: kitName copy
+		  build: (build ifNotNil: [ SkBuild spells: build spellNames attributes: build attributes ])
+		  aiClass: anAIClassOrNil
+]
+
 { #category : 'printing' }
 SkCharacter >> description [
 	"My kit, my build and my AI, for a person to read."
@@ -89,6 +100,13 @@ SkCharacter >> fighterNamed: aName team: aSide at: aCell [
 		  build: self build
 ]
 
+{ #category : 'checking' }
+SkCharacter >> hasAI [
+	"Whether the class of my AI can play: it is one of the AIs of the image, not removed since."
+
+	^ SkAI all includes: aiClass
+]
+
 { #category : 'accessing' }
 SkCharacter >> kit [
 	"The game's kit of my kit's name."
@@ -106,6 +124,14 @@ SkCharacter >> kitName [
 SkCharacter >> name [
 
 	^ name
+]
+
+{ #category : 'checking' }
+SkCharacter >> noAIProblem [
+
+	^ '{1} has no AI: {2} is no class of AI' format: {
+			  name.
+			  aiClass printString }
 ]
 
 { #category : 'printing' }
@@ -130,10 +156,7 @@ SkCharacter >> problems [
 			problems add: ('{1} has no kit: there is no kit named {2}' format: {
 						 name.
 						 kitName }) ].
-	(SkAI all includes: aiClass) ifFalse: [
-			problems add: ('{1} has no AI: {2} is no class of AI' format: {
-						 name.
-						 aiClass printString }) ].
+	self hasAI ifFalse: [ problems add: self noAIProblem ].
 	^ problems asArray
 ]
 
@@ -144,4 +167,11 @@ SkCharacter >> setName: aName kitName: aKitName build: aBuild aiClass: anAIClass
 	kitName := aKitName.
 	build := aBuild.
 	aiClass := anAIClass
+]
+
+{ #category : 'copying' }
+SkCharacter >> withoutAI [
+	"What the other team may know of me: my name, my kit and my build."
+
+	^ self copyPlayedBy: nil
 ]

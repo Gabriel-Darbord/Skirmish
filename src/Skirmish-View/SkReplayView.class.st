@@ -195,9 +195,10 @@ SkReplayView >> isRunning [
 
 { #category : 'playing' }
 SkReplayView >> mayPlayNextTurn [
-	"The next turn waits while I am paused, unless I step, and while a job runs."
+	"The next turn waits while I am paused, unless I step, while a job runs, and while a jump waits for the end of a slide."
 
-	^ super mayPlayNextTurn and: [ self isBusy not and: [ (isHeld not or: [ isStepping ]) and: [ self hasNextTurn ] ] ]
+	^ super mayPlayNextTurn and: [
+		  self isBusy not and: [ seekTarget isNil and: [ (isHeld not or: [ isStepping ]) and: [ self hasNextTurn ] ] ] ]
 ]
 
 { #category : 'initialization' }
@@ -243,11 +244,9 @@ SkReplayView >> playTurn [
 
 { #category : 'playing' }
 SkReplayView >> playedBack [
-	"All is played back. A jump asked during a slide happens now. At the end of the record, I pause: the fight goes on only by Play on."
+	"All is played back. A jump asked during a slide happens now, then what was asked after it: to run, or to step. At the end of the record, I pause: the fight goes on only by Play on."
 
-	seekTarget ifNotNil: [ :target |
-			seekTarget := nil.
-			^ self showTurn: target ].
+	seekTarget ifNotNil: [ :target | ^ self showTurn: target thenHeld: isHeld stepping: isStepping ].
 	self hasNextTurn ifFalse: [ isHeld := true ].
 	self refreshBar
 ]
@@ -361,6 +360,18 @@ SkReplayView >> showTurn: anInteger [
 	turn := anInteger.
 	battle := rebuilt.
 	self showBattleAsItIs.
+	self refreshBar
+]
+
+{ #category : 'controls' }
+SkReplayView >> showTurn: anInteger thenHeld: wasHeld stepping: wasStepping [
+	"The slide a jump waited for is over: show the battle after anInteger turns, then go on running or stepping if that was asked since."
+
+	seekTarget := nil.
+	self showTurn: anInteger.
+	isHeld := wasHeld.
+	isStepping := wasStepping.
+	(isHeld and: [ isStepping not ]) ifFalse: [ self playPending ].
 	self refreshBar
 ]
 

@@ -38,6 +38,31 @@ SkGameViewTest >> section: aTitle of: aGame [
 ]
 
 { #category : 'tests - challenges' }
+SkGameViewTest >> testAChallengeDuringWhichAnAIChangedDoesNotCount [
+	"The AI changes its own code while it plays, as a person could in a browser during a live fight."
+
+	| game challenge ai |
+	game := SkGameView new.
+	challenge := SkChallenge named: 'First orders'.
+	ai := (SkBruteAI << #SkTestChangingAI)
+		      package: self packageOfTeams;
+		      install.
+	[
+		ai compile: 'playTurn: aTurn
+	self class compile: ''changed ^ '' , aTurn battle round printString.
+	super playTurn: aTurn'.
+		(game aisOf: challenge) at: 'Ann' put: ai.
+		game run: challenge.
+		self
+			assert: game battleView panel statusLines asArray
+			equals: #( 'Team red wins in round 2' 'Met: win' 'Met: win by round 2' 'Not counted: the AIs changed during the fight.' ).
+		self assert: (game progressIn: challenge) equals: 'Not tried' ] ensure: [
+			SkEngineTestCase
+				removeClassNamed: #SkTestChangingAI;
+				removePackageNamed: self packageOfTeams ]
+]
+
+{ #category : 'tests - challenges' }
 SkGameViewTest >> testAChallengePlayedOnWithTheSameCodeStillCounts [
 	"The AIs relive the record as it was: the fight is still one run of their code."
 
@@ -146,6 +171,46 @@ SkGameViewTest >> testAFightPopsOutIntoAWindowOfItsOwn [
 	window close
 ]
 
+{ #category : 'tests - reports' }
+SkGameViewTest >> testAFightWatchedOffersItsReport [
+	"The report is that of the fight as it went. Its bar leads back to the fight."
+
+	| game fight chart |
+	game := SkGameView new.
+	game watch: (SkMatch red: SkTeam trio blue: SkTeam phalanx on: SkArenaMap field).
+	fight := game battleView.
+	self assert: fight panel buttonNames asArray equals: #( 'Again' 'Report' ).
+	self press: 'Report' in: fight.
+	self assert: game battleView isNil.
+	self assertCollection: (self labelsIn: game) includesAll: #( 'Trio vs Phalanx on Field' 'The turns that cost Trio the most' ).
+	chart := (game allChildrenBreadthFirstSelect: [ :each | each isKindOf: SkBalanceChart ]) first.
+	self assert: chart columns size equals: fight replay size.
+	self press: 'Fight' in: game.
+	self assert: game battleView battle logString equals: fight battle logString
+]
+
+{ #category : 'tests - jobs' }
+SkGameViewTest >> testAJobThatEndsAsMenuIsPressedShowsTheMenu [
+	"The job is over, but it was stopped before the window showed its result."
+
+	| game jobProcess shown |
+	game := SkGameView new.
+	space root addChild: game.
+	shown := false.
+	game
+		runJob: 'Forever'
+		doing: [ :say |
+				jobProcess := Processor activeProcess.
+				Semaphore new wait ]
+		then: [ :result | self fail ].
+	space waitUntilTrue: [ jobProcess isNotNil ].
+	self press: 'Menu' in: game.
+	game endJob: jobProcess with: [ shown := true ].
+	space settle.
+	self deny: shown.
+	self assert: (self labelsIn: game) first equals: 'Skirmish'
+]
+
 { #category : 'tests - jobs' }
 SkGameViewTest >> testAJobThatFailsSaysWhy [
 
@@ -167,6 +232,7 @@ SkGameViewTest >> testAPersonPlayingASideSeesWhatItSees [
 			 blue: SkTeam arcane
 			 on: SkArenaMap fen
 			 withFog: true).
+	self press: 'Start the fight' in: game.
 	map := game battleView board map.
 	self assert: map viewer equals: #blue.
 	self assert: map isFogged.
@@ -198,6 +264,21 @@ SkGameViewTest >> testATeamShowsItsCharactersWithTheirBuilds [
 	self assertCollection: (self labelsIn: game) includesAll: (SkTeam hunters characters collect: [ :each | each description ]).
 	self assert: ((self labelsIn: game) includes: 'Rook, Ranger (Arrow, Volley, Hook; power 2; reach 2), played by SkMageAI').
 	self assert: ((self labelsOfButtonsIn: game) count: [ :each | each = 'Browse' ]) equals: 3
+]
+
+{ #category : 'tests - ladder' }
+SkGameViewTest >> testATeamWithACoachShowsIt [
+
+	| game browsed row |
+	game := SkGameView new.
+	game whenBrowsingDo: [ :aClass | browsed := aClass ].
+	game showTeam: SkTeam guild.
+	row := (game allChildrenBreadthFirstSelect: [ :each |
+		        each children size = 2 and: [ (self labelsIn: each) includes: 'Coached by SkHeadhunterCoach' ] ]) last.
+	self press: 'Browse' in: row.
+	self assert: browsed equals: SkHeadhunterCoach.
+	game showTeam: SkTeam trio.
+	self assert: ((self labelsIn: game) noneSatisfy: [ :each | each beginsWith: 'Coached by' ])
 ]
 
 { #category : 'tests - tournament' }
@@ -362,6 +443,7 @@ SkGameViewTest >> testPlayBlueGivesTheBlueTeamToAPerson [
 	| game view |
 	game := SkGameView new.
 	self press: 'Play blue' in: (self menuRowOf: game named: 'Red').
+	self press: 'Start the fight' in: game.
 	view := game battleView.
 	view battle fighters do: [ :each | self assert: (view battle controllerOf: each) isAutomatic equals: each team = #red ].
 	self assert: view isWaitingForPerson.
@@ -393,10 +475,11 @@ SkGameViewTest >> testRatingATeamShowsWhereItStandsAndEachMatch [
 { #category : 'tests - menu' }
 SkGameViewTest >> testTheGamesOwnTeamsCannotBeEditedInTheBuilder [
 
-	| arcane |
-	arcane := SkTeam all detect: [ :each | each name = 'Arcane' ].
+	| all arcane |
+	all := SkTeam all.
+	arcane := all detect: [ :each | each name = 'Arcane' ].
 	self assert: (SkTeamDraft canEdit: arcane).
-	self deny: ((SkGameView new teamsToEdit collect: [ :each | each name ]) includes: 'Arcane')
+	self deny: ((SkGameView new teamsToEditAmong: all) includes: arcane)
 ]
 
 { #category : 'tests - ladder' }
@@ -418,11 +501,25 @@ SkGameViewTest >> testTheLadderRatesTheHouseTeamsThenListsThemByRating [
 ]
 
 { #category : 'tests - arena' }
+SkGameViewTest >> testTheLogOfAWatchedMatchStartsWithItsDraft [
+	"It still does after a jump, which shows the whole log again."
+
+	| game view |
+	game := SkGameView new.
+	game watch: (SkMatch red: SkTeam guild blue: SkTeam trio on: SkArenaMap field).
+	view := game battleView.
+	self assert: view panel logLines first equals: 'Trio bans Rune'.
+	self press: 'First' in: view bar.
+	self assert: (view panel logLines first: 2) asArray equals: #( 'Trio bans Rune' 'Guild fields Isa, Olm, Birk' )
+]
+
+{ #category : 'tests - arena' }
 SkGameViewTest >> testTheMenuIsOneClickAwayDuringAFight [
 
 	| game |
 	game := SkGameView new.
 	self press: 'Play red' in: (self menuRowOf: game named: 'Red').
+	self press: 'Start the fight' in: game.
 	self assert: game battleView isWaitingForPerson.
 	self press: 'Menu' in: game.
 	self assert: game battleView isNil.
@@ -468,6 +565,60 @@ SkGameViewTest >> testTheMenuOffersTheArenaATournamentTheChallengesAndTheAIs [
 		includesAll: { ('In the image: ' , (', ' join: (SkAI all collect: [ :each | each name ]))) }
 ]
 
+{ #category : 'tests - menu' }
+SkGameViewTest >> testTheMenuReadsEachTeamOnce [
+	"A team's method is a player's code: a slow one would hold the window as many times as it is read."
+
+	| teams |
+	[
+		teams := SkTeamDraft newTeamsClassNamed: self classOfTeams in: self packageOfTeams.
+		teams class addSlot: #readings.
+		teams class
+			compile: 'readings ^ readings ifNil: [ 0 ]';
+			compile: 'counted
+	<skirmishTeam>
+	readings := self readings + 1.
+	^ SkTeam named: ''Counted'' characters: SkTeam trio characters'.
+		self assert: (self labelsOfButtonsIn: (self menuRowOf: SkGameView new named: 'Counted')) equals: #( 'Edit' ).
+		self assert: teams readings equals: 1 ] ensure: [ self removeClassOfTeams ]
+]
+
+{ #category : 'tests - reports' }
+SkGameViewTest >> testTheReportOfATournamentsMatchLeadsBackToTheStandings [
+
+	| game |
+	game := SkGameView new.
+	game runTournamentOf: (SkTournament
+			 teams: {
+					 SkTeam recruits.
+					 SkTeam brawlers }
+			 maps: { SkArenaMap field }).
+	self press: 'Report' in: game.
+	self assert: ((self labelsIn: game) includes: 'The turns that decide it').
+	self press: 'Tournament' in: game.
+	self assert: ((self labelsIn: game) includes: 'Standings')
+]
+
+{ #category : 'tests - reports' }
+SkGameViewTest >> testTheReportShowsAFightPausedInAPanelAndLooksForTheTurnsThatDecide [
+
+	| game report |
+	game := SkGameView new.
+	report := SkMatchReport on: (SkMatch red: SkTeam trio blue: SkTeam phalanx on: SkArenaMap field) play.
+	game showReport: report backTo: 'Fight' -> [ ].
+	self press: 'See' in: game.
+	self assert: game picture parent identicalTo: game.
+	self assert: game battleView turn equals: report costliestTurns first number - 1.
+	self deny: game battleView isRunning.
+	self press: 'Close' in: game picture.
+	self press: 'Look for them' in: game.
+	self assert: report hasTriedOtherTurns.
+	self press: 'See the other' in: game.
+	self assert: game picture title equals: 'The tactician plays turn ' , report otherTurns first turn number printString.
+	self press: 'Last' in: game battleView bar.
+	self assert: game battleView battle logString equals: report otherTurns first result battle logString
+]
+
 { #category : 'tests - arena' }
 SkGameViewTest >> testWatchPlaysTheChosenMatchAndOffersAgain [
 
@@ -481,7 +632,7 @@ SkGameViewTest >> testWatchPlaysTheChosenMatchAndOffersAgain [
 				 fighting first name.
 				 fighting second name.
 				 SkArenaMap all first name }) }.
-	self assert: game battleView panel buttonNames asArray equals: #( 'Again' ).
+	self assert: game battleView panel buttonNames asArray equals: #( 'Again' 'Report' ).
 	self press: 'Again' in: game battleView.
 	self deny: game battleView battle identicalTo: first.
 	self assert: game battleView battle logString equals: first logString

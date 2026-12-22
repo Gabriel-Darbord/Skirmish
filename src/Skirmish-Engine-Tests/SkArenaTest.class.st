@@ -217,6 +217,22 @@ SkArenaTest >> teamNamed: aName characters: someCharacters [
 	^ SkTeam named: aName characters: someCharacters
 ]
 
+{ #category : 'tests - matches' }
+SkArenaTest >> testABlueNameThatLooksRenamedStaysUnique [
+	"Red has Ann, and blue has both Ann and 'Ann (blue)'."
+
+	| team battle |
+	team := [ :names |
+	        SkTeam named: 'Odd' characters: (names collect: [ :each | SkCharacter named: each kit: SkKit warrior ai: SkBruteAI ]) ].
+	battle := (SkMatch
+		           red: (team value: #( 'Ann' 'Bob' 'Bob (blue)' ))
+		           blue: (team value: #( 'Ann' 'Ann (blue)' 'Bob' ))
+		           on: SkArenaMap field) newBattle.
+	self
+		assert: (battle fighters collect: [ :each | each name ] as: Array)
+		equals: #( 'Ann' 'Bob' 'Bob (blue)' 'Ann (blue) (blue)' 'Ann (blue)' 'Bob (blue) (blue)' )
+]
+
 { #category : 'tests - kits' }
 SkArenaTest >> testACharacterKeepsOnlyTheNameOfItsKit [
 	"A kit made outside SkKit's own methods cannot change the numbers: the arena uses the game's kit of that name."
@@ -374,6 +390,18 @@ SkArenaTest >> testATeamCanMeetItself [
 ]
 
 { #category : 'tests - teams' }
+SkArenaTest >> testATeamHasThreeToFiveCharacters [
+
+	| teamOf |
+	teamOf := [ :names |
+	          self teamNamed: 'Odd' characters: (names collect: [ :each | SkCharacter named: each kit: SkKit warrior ai: SkBruteAI ]) ].
+	self assert: (teamOf value: #( 'A' 'B' )) problems equals: #( 'A team has 3 to 5 characters, not 2' ).
+	self assertEmpty: (teamOf value: #( 'A' 'B' 'C' )) problems.
+	self assertEmpty: (teamOf value: #( 'A' 'B' 'C' 'D' 'E' )) problems.
+	self assert: (teamOf value: #( 'A' 'B' 'C' 'D' 'E' 'F' )) problems equals: #( 'A team has 3 to 5 characters, not 6' )
+]
+
+{ #category : 'tests - teams' }
 SkArenaTest >> testATeamMadeOfSomethingElseThanCharactersSaysWhy [
 
 	| team |
@@ -415,11 +443,8 @@ SkArenaTest >> testATeamSaysWhatKeepsItFromFighting [
 			        (SkCharacter named: 'Sol' kit: SkKit mage ai: Object).
 			        (SkCharacter named: 'Ula' kit: SkKit cleric ai: SkHealerAI) }.
 	self deny: team canFight.
-	self
-		assert: team problems
-		equals:
-			#( 'A team has 3 characters, not 4' 'Kara has no kit: there is no kit named Titan'
-			   'Kara has no AI: SkAI is no class of AI' 'Sol has no AI: Object is no class of AI' 'Two characters are named Kara' )
+	self assert: team problems equals: #( 'Kara has no kit: there is no kit named Titan'
+		   'Kara has no AI: SkAI is no class of AI' 'Sol has no AI: Object is no class of AI' 'Two characters are named Kara' )
 ]
 
 { #category : 'tests - teams' }

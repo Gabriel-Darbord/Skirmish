@@ -21,6 +21,12 @@ SkCast class >> fighter: aName spell: aSpellName at: aCell [
 	^ (self fighter: aName) setSpellName: aSpellName cell: aCell
 ]
 
+{ #category : 'instance creation' }
+SkCast class >> fromFields: someFields [
+
+	^ self fighter: someFields first spell: someFields second at: someFields third
+]
+
 { #category : 'battle' }
 SkCast >> applyIn: aBattle [
 

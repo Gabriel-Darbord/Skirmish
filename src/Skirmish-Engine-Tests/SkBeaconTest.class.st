@@ -91,22 +91,6 @@ SkBeaconTest >> testAFighterThatEndsItsTurnOnABeaconTakesItAndItsTeamScoresAtThe
 ]
 
 { #category : 'tests' }
-SkBeaconTest >> testAfterTheLastRoundThePointsDecide [
-	"Ann takes the beacon in the last rounds: her 6 points win. With nobody holding it, the end is a draw on points."
-
-	| battle |
-	battle := self duelWithBeaconsAt: { (2 @ 1) }.
-	[ battle round = (SkBattle maxRounds - 5) ] whileFalse: [ battle apply: (SkEndTurn fighter: battle currentFighter name) ].
-	battle apply: (SkMove fighter: 'Ann' to: 2 @ 1).
-	self endTurnsUntilOver: battle.
-	self assert: battle winner equals: #red.
-	self assert: battle log last printString equals: 'Team red wins on points in round 50'.
-	battle := self duelWithBeaconsAt: { (2 @ 1) }.
-	self endTurnsUntilOver: battle.
-	self assert: battle log last printString equals: 'Draw on points in round 50'
-]
-
-{ #category : 'tests' }
 SkBeaconTest >> testOutsideApplyBeaconsAndPointsAreReadOnly [
 
 	| battle |
