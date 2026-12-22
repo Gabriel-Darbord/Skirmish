@@ -42,14 +42,14 @@ SkReportView >> endOf: anOtherTurn [
 	"How the fight ends once the tactician has played that turn."
 
 	anOtherTurn changesTheOutcome ifTrue: [ ^ anOtherTurn result battle log last printString ].
-	^ 'Still lost, {1} less behind' format: { (report gainOf: anOtherTurn) rounded }
+	^ 'Still a loss, by {1} less' format: { (report gainOf: anOtherTurn) rounded }
 ]
 
 { #category : 'building' }
 SkReportView >> newCostliestTurns [
 	"Each with a button to see the fight from there."
 
-	report costliestTurns ifEmpty: [ ^ { (self note: 'None: no turn made it worse.') } ].
+	report costliestTurns ifEmpty: [ ^ { (self note: 'None') } ].
 	^ report costliestTurns collect: [ :each |
 			  self row: {
 					  (self newSeeButtonOf: each).
@@ -61,9 +61,9 @@ SkReportView >> newCostliestTurns [
 SkReportView >> newLookRow [
 
 	^ self row: {
-			  (TacButton label: 'Look for them' do: [ lookAction value ]).
+			  (TacButton label: 'Find them' do: [ lookAction value ]).
 			  (self note:
-				   ('The tactician plays one turn of {1} at a time, and the AIs play on. It takes seconds, more after a long fight.' format:
+				   ('Tries the tactician on each turn of {1}. Takes a few seconds.' format:
 					    { report losingTeam name })) }
 ]
 
@@ -78,7 +78,7 @@ SkReportView >> newOtherTurns [
 			   self row: {
 					   (self newSeeButtonOf: each turn).
 					   (TacButton
-						    label: 'See the other'
+						    label: 'See with the tactician'
 						    do: [ self watch: each result from: each turn titled: 'The tactician plays turn ' , each turn number printString ]).
 					   (self label: each turn printString).
 					   (self note: (self endOf: each)) } ]) , self newWarnings
@@ -95,11 +95,11 @@ SkReportView >> newWarnings [
 	"What to keep in mind when reading the other turns."
 
 	| limits |
-	limits := self note: 'The tactician looks one plan ahead: its turn is another one, not the best one.'.
+	limits := self note: 'The tactician''s turn is not always the best one.'.
 	report changedFighters ifEmpty: [ ^ { limits } ].
 	^ {
 		  limits.
-		  (self note: ('The code of some AIs changed since the match: {1}. The other fights are played by the new code.' format:
+		  (self note: ('AIs changed since the match: {1}. The other fights use their new code.' format:
 				    { (', ' join: report changedFighters) })) }
 ]
 
@@ -110,11 +110,10 @@ SkReportView >> otherTurnsSummary [
 	| name count own |
 	name := report losingTeam name.
 	count := report otherTurns count: [ :each | each changesTheOutcome ].
-	report otherTurns ifEmpty: [ ^ 'None: whichever turn the tactician plays, {1} loses, and by no less.' format: { name } ].
-	count = 0 ifTrue: [
-		^ 'No single turn changes the end. After these, had the tactician played one, {1} loses by less.' format: { name } ].
+	report otherTurns ifEmpty: [ ^ 'None: the tactician does no better on any turn.' ].
+	count = 0 ifTrue: [ ^ 'No single turn saves {1}. With the tactician, these narrow the loss:' format: { name } ].
 	own := report turns count: [ :each | each side = report losingSide ].
-	^ '{1} of the {2} turns of {3} would have saved it, had the tactician played that one.' format: {
+	^ 'With the tactician, {1} of {2} turns save {3}:' format: {
 			  count.
 			  own.
 			  name }
@@ -153,8 +152,8 @@ SkReportView >> setReport: aMatchReport [
 		addChild: chart.
 	report hasLoser ifFalse: [ ^ self ].
 	self
-		addChild: (self section: ('The turns that cost {1} the most' format: { report losingTeam name }) with: self newCostliestTurns);
-		addChild: (self section: 'The turns that decide it' with: (report hasTriedOtherTurns
+		addChild: (self section: ('Costliest turns for {1}' format: { report losingTeam name }) with: self newCostliestTurns);
+		addChild: (self section: 'Turning points' with: (report hasTriedOtherTurns
 						  ifTrue: [ self newOtherTurns ]
 						  ifFalse: [ { self newLookRow } ]))
 ]

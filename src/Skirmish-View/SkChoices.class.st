@@ -82,7 +82,6 @@ SkChoices class >> sight: aSideOrNil among: someSides whenChosenDo: aBlock [
 		  choices: { nil } , someSides
 		  chosen: aSideOrNil
 		  named: [ :each | 'Sight: ' , (each ifNil: [ 'all' ]) ]
-		  noted: [ :each | each ifNil: [ 'Every fighter, fog or not' ] ifNotNil: [ 'What the {1} team sees' format: { each } ] ]
 		  whenChosenDo: aBlock
 ]
 

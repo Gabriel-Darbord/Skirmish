@@ -15,10 +15,17 @@ SkEvent >> isShownOn: aBoardMap [
 ]
 
 { #category : '*Skirmish-View' }
-SkEvent >> logOn: aPanel [
-	"Add my line to the log of aPanel."
+SkEvent >> logLine [
+	"What the log says of me, or nil when the board says enough."
 
-	aPanel addLogLine: self printString
+	^ self printString
+]
+
+{ #category : '*Skirmish-View' }
+SkEvent >> logOn: aPanel [
+	"Add my line, if any, to the log of aPanel."
+
+	self logLine ifNotNil: [ :line | aPanel addLogLine: line ]
 ]
 
 { #category : '*Skirmish-View' }

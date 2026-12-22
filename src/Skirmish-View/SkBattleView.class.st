@@ -102,20 +102,6 @@ SkBattleView >> act: anAction [
 	self playBack: (battle apply: anAction)
 ]
 
-{ #category : 'panel' }
-SkBattleView >> actionLine [
-	"What a click does now, or why it can do nothing."
-
-	| cells |
-	cells := board reachableCells.
-	^ self chosenSpell
-		  ifNil: [ cells ifEmpty: [ 'Nowhere to walk now.' ] ifNotEmpty: [ 'Click a white cell to walk there.' ] ]
-		  ifNotNil: [ :name |
-				  cells
-					  ifEmpty: [ 'Nowhere to cast {1} now.' format: { name } ]
-					  ifNotEmpty: [ 'Click a blue cell to cast {1} there.' format: { name } ] ]
-]
-
 { #category : 'playing' }
 SkBattleView >> awaitPerson [
 	"Take the keys too: a button clicked before, or a list closed, may have them."
@@ -277,16 +263,16 @@ SkBattleView >> hideCard [
 
 { #category : 'panel' }
 SkBattleView >> hintLines [
-	"Why the last action was rejected, what a click does now, the chosen spell, and the keys."
+	"Why the last action was rejected, or that there is nowhere to act; then the chosen spell and how to put it away, or else the keys."
 
 	| lines |
 	lines := OrderedCollection new.
-	rejection ifNotNil: [ :reason | lines add: 'Rejected: ' , reason ].
-	lines add: self actionLine.
+	rejection ifNotNil: [ :reason | lines add: reason capitalized ].
+	board reachableCells ifEmpty: [ lines add: (self chosenSpell ifNil: [ 'Nowhere to walk' ] ifNotNil: [ 'Nowhere to cast' ]) ].
 	self chosenSpell ifNil: [ lines add: self keysLine ] ifNotNil: [ :name |
 			lines
 				add: (battle currentFighter spellNamed: name ifNone: [ name ]) printString;
-				add: 'Right click or Escape puts it away.' ].
+				add: 'Esc or right click: cancel' ].
 	^ lines
 ]
 
@@ -325,25 +311,30 @@ SkBattleView >> isWaitingForPerson [
 { #category : 'panel' }
 SkBattleView >> keysLine [
 
-	| size |
+	| size keys |
 	size := battle currentFighter spells size.
-	size = 0 ifTrue: [ ^ 'Keys: Return ends the turn, R rotates.' ].
-	size = 1 ifTrue: [ ^ 'Keys: 1 chooses the spell, Return ends the turn, R rotates.' ].
-	^ 'Keys: 1 to {1} choose a spell, Return ends the turn, R rotates.' format: { size }
+	keys := 'Return: end turn, R: rotate'.
+	size = 0 ifTrue: [ ^ keys ].
+	size = 1 ifTrue: [ ^ '1: spell, ' , keys ].
+	^ '1-{1}: spells, {2}' format: {
+			  size.
+			  keys }
 ]
 
 { #category : 'playing' }
 SkBattleView >> logLines [
 	"The lines of the battle's log, all at once. In fog, those the side shown knows whatever it saw: what its own fighters did and what happened to them, and what everyone knows. Played back one by one, the log also shows what the side saw happen to the others."
 
-	| lines |
-	board map isFogged ifFalse: [ ^ battle log collect: [ :each | each printString ] ].
-	lines := OrderedCollection new.
-	battle log do: [ :each |
-			(each isKnownBy: viewer)
-				ifTrue: [ lines add: each printString ]
-				ifFalse: [ each unseenLine ifNotNil: [ :line | lines add: line ] ] ].
-	^ lines
+	| isKnown |
+	isKnown := board map isFogged
+		           ifTrue: [ [ :event | event isKnownBy: viewer ] ]
+		           ifFalse: [ [ :event | true ] ].
+	^ battle log
+		  collect: [ :each |
+				  (isKnown value: each)
+					  ifTrue: [ each logLine ]
+					  ifFalse: [ each unseenLine ] ]
+		  thenReject: [ :each | each isNil ]
 ]
 
 { #category : 'playing' }

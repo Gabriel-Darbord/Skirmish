@@ -198,10 +198,10 @@ SkGameView >> lookForDecidingTurnsOf: aReport backTo: aLink [
 	"Look for the turns that decide the match of aReport, saying how it goes, then show the report again with them."
 
 	self
-		runJob: 'Looking for the turns that decide the match'
+		runJob: 'Looking for turning points'
 		doing: [ :say |
 				aReport tryOtherTurnsDo: [ :try :total |
-						say value: ('Turn {1} of the {2} that {3} played' format: {
+						say value: ('Turn {1} of {2}' format: {
 									 try.
 									 total.
 									 aReport losingTeam name }) ] ]
@@ -236,7 +236,7 @@ SkGameView >> newAIsSection [
 			  (self newRow: {
 					   (TacButton label: 'New AI' do: [ self newAI ]).
 					   (TacButton label: 'Browse the API' do: [ browseAction value: SkTurn ]).
-					   (self newNote: 'Code opens in Pharo''s window.') }).
+					   (self newNote: 'Opens in Pharo''s window.') }).
 			  (self newRow: {
 					   (SkChoices ai: shownAI whenChosenDo: [ :aClass | shownAI := aClass ]).
 					   (TacButton label: 'Browse' do: [ browseAction value: shownAI ]) }) }
@@ -300,7 +300,7 @@ SkGameView >> newLadderSectionOf: teams maps: maps [
 				        { (self newRow: {
 						         (TacButton label: 'Rate the house teams' do: [ self rateHouseTeams ]).
 						         (self newNote:
-							          ('{1} teams of the game, every one against every other on each map, on both sides: {2} matches' format: {
+							          ('{1} teams, {2} matches' format: {
 									           ladder houseTeams size.
 									           ladder houseMatchCount })) }) } ].
 	^ self newSection: 'Ladder' with: rows , ((self playersTeamsAmong: teams) collect: [ :each |
@@ -410,12 +410,12 @@ SkGameView >> newRowOfHouseTeam: aTeam rated: aRating [
 
 { #category : 'puzzles' }
 SkGameView >> newRowOfPuzzle: aPuzzle [
+	"Its name, Play, and who solved it: the player, by hand, and the AI last tried."
 
 	| lines |
-	lines := { ((SkProgress default isWon: aPuzzle by: #hand)
-		          ifTrue: [ 'Solved' ]
-		          ifFalse: [ 'Not solved yet' ]) }.
-	(solvedByAI isNotNil and: [ solvedByAI includes: aPuzzle name ]) ifTrue: [ lines := lines , { (puzzleAI name , ' solves it') } ].
+	lines := OrderedCollection new.
+	(SkProgress default isWon: aPuzzle by: #hand) ifTrue: [ lines add: 'Solved' ].
+	(solvedByAI isNotNil and: [ solvedByAI includes: aPuzzle name ]) ifTrue: [ lines add: puzzleAI name , ' solves it' ].
 	^ self newRow: {
 			  ((SkBattlePanel newLabel: aPuzzle name) constraintsDo: [ :c | c horizontal exact: 200 ]).
 			  (TacButton label: 'Play' do: [ self playPuzzle: aPuzzle ]).
@@ -463,13 +463,13 @@ SkGameView >> newStorySection [
 			  (self newRow: {
 					   ((SkBattlePanel newLabel: 'The Lamp Company') constraintsDo: [ :c | c horizontal exact: 200 ]).
 					   (TacButton label: 'Story' do: [ self showStory ]).
-					   (self newNote: ('{1} of {2} missions won' format: {
+					   (self newNote: ('{1}/{2} won' format: {
 								     (missions count: [ :each | (progress isWon: each by: #hand) or: [ progress isWon: each by: #ais ] ]).
 								     missions size })) }).
 			  (self newRow: {
 					   ((SkBattlePanel newLabel: 'Win in one round') constraintsDo: [ :c | c horizontal exact: 200 ]).
 					   (TacButton label: 'Puzzles' do: [ self showPuzzles ]).
-					   (self newNote: ('{1} of {2} puzzles solved' format: {
+					   (self newNote: ('{1}/{2} solved' format: {
 								     (puzzles count: [ :each | progress isWon: each by: #hand ]).
 								     puzzles size })) }) }
 ]
@@ -499,17 +499,25 @@ SkGameView >> newTitle: aString [
 ]
 
 { #category : 'building' }
+SkGameView >> newTournamentOf: someTeams maps: someMaps [
+	"Between those of someTeams that can fight, on those of someMaps anyone can fight on."
+
+	^ SkTournament teams: (someTeams select: [ :each | each canFight ]) maps: (someMaps select: [ :each | each canBeFoughtOn ])
+]
+
+{ #category : 'building' }
 SkGameView >> newTournamentSectionOf: teams maps: maps [
 
-	| fighting |
-	fighting := teams select: [ :each | each canFight ].
-	fighting size < 2 ifTrue: [
+	| tournament |
+	tournament := self newTournamentOf: teams maps: maps.
+	tournament teams size < 2 ifTrue: [
 		^ self newSection: 'Tournament' with: { (self newNote: 'A tournament needs two teams that can fight.') } ].
-	(maps anySatisfy: [ :each | each canBeFoughtOn ]) ifFalse: [
-		^ self newSection: 'Tournament' with: { (self newNote: 'A tournament needs a map to fight on.') } ].
+	tournament maps ifEmpty: [ ^ self newSection: 'Tournament' with: { (self newNote: 'A tournament needs a map to fight on.') } ].
 	^ self newSection: 'Tournament' with: { (self newRow: {
 				   (TacButton label: 'Run' do: [ self runTournament ]).
-				   (self newNote: ('{1} teams, every one against every other on each map, on both sides' format: { fighting size })) }) }
+				   (self newNote: ('{1} teams, {2} matches' format: {
+							     tournament teams size.
+							     tournament matches size })) }) }
 ]
 
 { #category : 'building' }
@@ -584,7 +592,7 @@ SkGameView >> playPuzzle: aPuzzle [
 			self judge: battle of: aPuzzle by: #hand.
 			{ (battle winner = aPuzzle team
 				 ifTrue: [ 'Solved!' ]
-				 ifFalse: [ 'Not solved: the enemies are still there.' ]) } ].
+				 ifFalse: [ 'Not solved' ]) } ].
 	self
 		show: view
 		titled: aPuzzle name
@@ -619,17 +627,22 @@ SkGameView >> popOut: aBattleView titled: aString [
 
 { #category : 'accessing' }
 SkGameView >> progressIn: aScenario [
-	"How far the player's AIs got in aScenario, in one run: 'Not tried', 'Best: 1 of 2 goals', or 'Solved'."
+	"How far the player's AIs got in aScenario, in one run: 'Best: 1 of 2 goals', 'Solved', or nothing before a first try."
 
 	^ SkProgress default summaryOf: aScenario by: #ais
 ]
 
 { #category : 'story' }
 SkGameView >> progressInMission: aMission [
+	"How far the player got by hand and with AIs, for each way tried: 'By hand: Solved. By AIs: Best: 1 of 2 goals'."
 
-	^ 'By hand: {1}. By AIs: {2}' format: {
-			  (SkProgress default summaryOf: aMission by: #hand).
-			  (SkProgress default summaryOf: aMission by: #ais) }
+	| lines |
+	lines := OrderedCollection new.
+	{
+		('By hand' -> #hand).
+		('By AIs' -> #ais) } do: [ :way |
+		(SkProgress default summaryOf: aMission by: way value) ifNotEmpty: [ :summary | lines add: way key , ': ' , summary ] ].
+	^ '. ' join: lines
 ]
 
 { #category : 'jobs' }
@@ -771,10 +784,7 @@ SkGameView >> runJob: aString doing: aBlock then: aDoneBlock [
 SkGameView >> runTournament [
 	"Play every team that can fight against every other on every map anyone can fight on, then show the standings."
 
-	self runTournamentOf:
-		(SkTournament
-			 teams: (SkTeam all select: [ :each | each canFight ])
-			 maps: (SkArenaMap all select: [ :each | each canBeFoughtOn ]))
+	self runTournamentOf: (self newTournamentOf: SkTeam all maps: SkArenaMap all)
 ]
 
 { #category : 'actions' }
@@ -865,9 +875,7 @@ SkGameView >> showMission: aMission [
 	self
 		show: ((self newViewOf: aMission summary: (self progressInMission: aMission))
 				 offerPlay: [ self playMission: aMission ];
-				 offerAIs: 'Or have AIs play your side in your place:'
-				 named: 'Send the AIs'
-				 do: [ self run: aMission offering: (self offersAfter: aMission) ];
+				 offerAIsNamed: 'Send the AIs' do: [ self run: aMission offering: (self offersAfter: aMission) ];
 				 yourself)
 		of: aMission
 		bar: { (TacButton label: 'Story' do: [ self showStory ]) }
@@ -881,20 +889,18 @@ SkGameView >> showPuzzles [
 	puzzles := SkPuzzle all.
 	self
 		showScreen: {
-				(self newTitle: 'Puzzles').
-				(self newNote: 'Win before the round ends. Your fighters all play first, and you can start over as often as you like.').
-				(self newRow: {
-						 (SkBattlePanel newLabel: 'Or have an AI play them all').
-						 (SkChoices ai: puzzleAI whenChosenDo: [ :aClass |
-								  puzzleAI := aClass.
-								  solvedByAI := nil.
-								  self showPuzzles ]).
-						 (TacButton label: 'Try it on all' do: [ self tryAIOnPuzzles ]).
-						 (self newNote: (solvedByAI ifNil: [ '' ] ifNotNil: [ :solved |
-									   '{1} solves {2} of {3}' format: {
-											   puzzleAI name.
-											   solved size.
-											   puzzles size } ])) }).
+				(self newTitle: 'Win in one round').
+				(self newSection: 'By AI' with: { (self newRow: {
+							  (SkChoices ai: puzzleAI whenChosenDo: [ :aClass |
+									   puzzleAI := aClass.
+									   solvedByAI := nil.
+									   self showPuzzles ]).
+							  (TacButton label: 'Try it on all' do: [ self tryAIOnPuzzles ]).
+							  (self newNote: (solvedByAI ifNil: [ '' ] ifNotNil: [ :solved |
+										    '{1} solves {2} of {3}' format: {
+												    puzzleAI name.
+												    solved size.
+												    puzzles size } ])) }) }).
 				(self newSection: 'By hand' with: (puzzles collect: [ :each | self newRowOfPuzzle: each ])) }
 		bar: #(  )
 ]
@@ -991,8 +997,7 @@ SkGameView >> showStory [
 
 	self
 		showScreen: {
-				(self newTitle: 'The Lamp Company').
-				(self newNote: 'Play each mission by hand, or have your AIs play it.') } , (SkMission all withIndexCollect: [ :each :index |
+				(self newTitle: 'The Lamp Company') } , (SkMission all withIndexCollect: [ :each :index |
 					 self newRow: {
 							 ((SkBattlePanel newLabel: ('{1}. {2}' format: {
 										    index.
@@ -1085,9 +1090,7 @@ SkGameView >> tryChallenge: aChallenge [
 
 	self
 		show: ((self newViewOf: aChallenge summary: (self progressIn: aChallenge))
-				 offerAIs: 'Choose the AI of each fighter of your side. Those against you have their own.'
-				 named: 'Run'
-				 do: [ self run: aChallenge ];
+				 offerAIsNamed: 'Run' do: [ self run: aChallenge ];
 				 yourself)
 		of: aChallenge
 		bar: #(  )

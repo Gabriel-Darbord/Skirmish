@@ -173,7 +173,7 @@ SkTeamBuilder >> newFooter [
 
 	| note |
 	note := self note:
-		        'Three characters fight. With reserves, the other team bans one of yours and your coach picks among the others.'.
+		        'Reserves mean a draft: the enemy bans one, your coach picks three.'.
 	draft canAddReserve ifFalse: [ ^ note ].
 	^ self row: {
 			  (TacButton label: 'Add a reserve' do: [ self addReserve ]).
@@ -283,23 +283,22 @@ SkTeamBuilder >> showStatus [
 		addChild: (self note: (saveLine ifEmpty: [ 'Save writes {1}.' format: { draft methodName } ])).
 	draft rewritesCode ifTrue: [
 			status addChild: (SkBattlePanel
-					 newLabel: 'Save rewrites this method its own way: its comments, and what the builder cannot show, will be lost.'
+					 newLabel: 'Save rewrites this method: comments and hand-written code will be lost.'
 					 color: self class problemColor) ].
 	problems
-		ifEmpty: [ status addChild: (SkBattlePanel newLabel: 'The team can fight.' color: self class readyColor) ]
+		ifEmpty: [ status addChild: (SkBattlePanel newLabel: 'Ready' color: self class readyColor) ]
 		ifNotEmpty: [ problems do: [ :each | status addChild: (SkBattlePanel newLabel: each color: self class problemColor) ] ]
 ]
 
 { #category : 'building' }
 SkTeamBuilder >> spellsOf: aCharacterDraft [
-	"The spells of its kit, each with a button that picks or drops it, and what it does with the build as it is. Once all are picked, how to change one: the buttons of the others are dim."
+	"The spells of its kit, each with a button that picks or drops it, and what it does with the build as it is. Once all are picked, the buttons of the others are dim."
 
 	| build picked |
 	build := aCharacterDraft build.
-	picked := 'Spells: {1} of {2} picked' format: {
+	picked := 'Spells: {1}/{2}' format: {
 			          aCharacterDraft spellNames size.
 			          SkBuild spellsPerCharacter }.
-	aCharacterDraft spellNames size >= SkBuild spellsPerCharacter ifTrue: [ picked := picked , '. Drop one to pick another.' ].
 	^ self column: { (self note: picked) } , (aCharacterDraft kit spells collect: [ :each |
 				   self row: {
 						   (self

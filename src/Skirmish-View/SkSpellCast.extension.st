@@ -8,6 +8,15 @@ SkSpellCast >> isShownOn: aBoardMap [
 ]
 
 { #category : '*Skirmish-View' }
+SkSpellCast >> logLine [
+	"The board shows where."
+
+	^ '{1} casts {2}' format: {
+			  fighter name.
+			  spellName }
+]
+
+{ #category : '*Skirmish-View' }
 SkSpellCast >> playOn: aBattleView [
 
 	aBattleView showSpellCast: self

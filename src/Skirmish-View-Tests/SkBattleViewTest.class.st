@@ -7,13 +7,13 @@ Class {
 
 { #category : 'tests' }
 SkBattleViewTest >> assertLogOf: aView [
-	"The panel's log is the battle's log, with notes in between: what the AIs said, and why one was stopped."
+	"The panel's log is the battle's log, without what the board shows, and with notes in between: what the AIs said, and why one was stopped."
 
 	| isNote |
 	isNote := [ :line |
 		          battle fighters anySatisfy: [ :each |
 			          (line beginsWith: each name , ': ') or: [ line beginsWith: each name , '''s AI was stopped' ] ] ].
-	self assert: (aView panel logLines reject: isNote) asArray equals: (battle log collect: [ :each | each printString ] as: Array)
+	self assert: (aView panel logLines reject: isNote) asArray equals: (battle log collect: [ :each | each logLine ] thenReject: [ :each | each isNil ]) asArray
 ]
 
 { #category : 'helpers' }
@@ -228,13 +228,13 @@ SkBattleViewTest >> testCastAtAnEmptyCell [
 	view clickCell: 1 @ 3.
 	self assert: (battle fighterNamed: 'Ann') ap equals: 4.
 	self assert: (battle fighterNamed: 'Bob') hp equals: 4.
-	self assert: view panel logLines last equals: 'Ann casts Bolt at (1@3), facing south'.
+	self assert: view panel logLines last equals: 'Ann casts Bolt'.
 	self assertLogOf: view
 ]
 
 { #category : 'tests' }
 SkBattleViewTest >> testChangingTheSightDuringASlideWaitsForItsEnd [
-	"Ann's AI steps out of what blue sees while the sight changes to blue: the board and the log wait for the slide's end, then leave her out."
+	"Ann's AI steps out of what blue sees while the sight changes to blue: the board waits for the slide's end, then leaves her out."
 
 	| view ann |
 	battle := self duelInFog.
@@ -248,8 +248,7 @@ SkBattleViewTest >> testChangingTheSightDuringASlideWaitsForItsEnd [
 	ann := view board map entityNamed: 'Ann'.
 	self assert: view isWaitingForPerson.
 	self assert: ann position equals: 1 @ 0.
-	self deny: (view board isDrawing: ann).
-	view panel logLines do: [ :each | self deny: (each beginsWith: 'Ann steps') ]
+	self deny: (view board isDrawing: ann)
 ]
 
 { #category : 'tests' }
@@ -260,11 +259,11 @@ SkBattleViewTest >> testChosenSpellShowsItsCostRangeAndEffect [
 	view chooseSpell: 'Bolt'.
 	self
 		assert: view panel hintLines asArray
-		equals: #( 'Click a blue cell to cast Bolt there.' 'Bolt (2 AP, range 1-3, 2 damage)' 'Right click or Escape puts it away.' ).
+		equals: #( 'Bolt (2 AP, range 1-3, 2 damage)' 'Esc or right click: cancel' ).
 	view chooseSpell: nil.
 	self
 		assert: view panel hintLines asArray
-		equals: #( 'Click a white cell to walk there.' 'Keys: 1 to 2 choose a spell, Return ends the turn, R rotates.' )
+		equals: #( '1-2: spells, Return: end turn, R: rotate' )
 ]
 
 { #category : 'tests' }
@@ -295,7 +294,7 @@ SkBattleViewTest >> testClickOnAFighterCastsTheChosenSpell [
 	| view |
 	view := self startedView.
 	self cast: 'Strike' at: 3 @ 1 in: view.
-	self assert: view panel hintLines first equals: 'Rejected: the cell is out of range'.
+	self assert: view panel hintLines first equals: 'The cell is out of range'.
 	self assert: view chosenSpell equals: 'Strike'.
 	self cast: 'Bolt' at: 3 @ 1 in: view.
 	self assert: (view board map entityNamed: 'Bob') badgeText equals: 'Bob  HP 2'.
@@ -492,10 +491,10 @@ SkBattleViewTest >> testFighterWithNoSpellCanOnlyWalk [
 	view := self startedView.
 	self assert: view chosenSpell isNil.
 	self assert: view panel statusLines asArray equals: #( 'Round 1: Ann''s turn' '6 AP, 3 MP' ).
-	self assert: view panel hintLines asArray equals: #( 'Click a white cell to walk there.' 'Keys: Return ends the turn, R rotates.' ).
+	self assert: view panel hintLines asArray equals: #( 'Return: end turn, R: rotate' ).
 	self assert: view panel buttonNames asArray equals: #( 'End turn' ).
 	view clickCell: 3 @ 1.
-	self assert: view panel hintLines first equals: 'Rejected: another fighter stands there'.
+	self assert: view panel hintLines first equals: 'Another fighter stands there'.
 	self assertLogOf: view.
 	view clickCell: 1 @ 2.
 	self assert: (battle fighterNamed: 'Ann') position equals: 1 @ 2
@@ -576,7 +575,7 @@ SkBattleViewTest >> testInFogTheCardOfAFighterOutOfSightTellsNoHp [
 
 { #category : 'tests' }
 SkBattleViewTest >> testInFogThePersonSeesWhatTheirSideSees [
-	"Ann plays red with a sight of 2. Bob's AI walks from out of her sight to the beacon in it. The log tells his turn starts, without his AP and MP, then shows his last step only, and the beacon he takes; what his AI says and notes stays out. The board draws him once he is in sight, the ring turns blue, and the status shows blue's point."
+	"Ann plays red with a sight of 2. Bob's AI walks from out of her sight to the beacon in it. The log tells his turn starts, then the beacon he takes; what his AI says and notes stays out. The board draws him once he is in sight, the ring turns blue, and the status shows blue's point."
 
 	| view lines |
 	battle := self duelInFog.
@@ -589,10 +588,10 @@ SkBattleViewTest >> testInFogThePersonSeesWhatTheirSideSees [
 	self assert: (self veilsOn: view board) equals: 9.
 	view endTurn.
 	lines := view panel logLines.
-	self assert: (lines includes: 'Round 1: Bob starts the turn').
+	self assert: (lines includes: 'Round 1: Bob').
 	self
 		assert: (lines select: [ :each | each beginsWith: 'Bob' ]) asArray
-		equals: #( 'Bob steps from (4@1) to (3@1), facing west' 'Bob takes the beacon at (3@1)' 'Bob ends the turn' ).
+		equals: #( 'Bob takes a beacon' ).
 	self assert: (lines includes: 'Team blue scores 1 point, 1 in all').
 	self assertEmpty: view board map notedCells.
 	self assert: (self badgesDrawnOn: view board) size equals: 2.
@@ -638,9 +637,9 @@ SkBattleViewTest >> testNextActionClearsTheRejection [
 		[ view clickCell: 1 @ 2 ].
 		[ view chooseSpell: 'Bolt' ] } do: [ :next |
 			view clickCell: 2 @ 2.
-			self assert: view panel hintLines first equals: 'Rejected: the cell is water'.
+			self assert: view panel hintLines first equals: 'The cell is water'.
 			next value.
-			view panel hintLines do: [ :each | self deny: (each beginsWith: 'Rejected') ] ]
+			self deny: (view panel hintLines includes: 'The cell is water') ]
 ]
 
 { #category : 'tests' }
@@ -650,11 +649,11 @@ SkBattleViewTest >> testNowhereToActSaysSo [
 	| view |
 	view := self startedView.
 	3 timesRepeat: [ self cast: 'Bolt' at: 1 @ 3 in: view ].
-	self assert: view panel hintLines first equals: 'Click a white cell to walk there.'.
+	self deny: (view panel hintLines includes: 'Nowhere to walk').
 	view chooseSpell: 'Bolt'.
 	self assertEmpty: view board reachableCells.
 	self denyEmpty: view board rangeMarkers.
-	self assert: view panel hintLines first equals: 'Nowhere to cast Bolt now.'
+	self assert: view panel hintLines first equals: 'Nowhere to cast'
 ]
 
 { #category : 'tests' }
@@ -742,7 +741,7 @@ SkBattleViewTest >> testRejectedActionShowsWhy [
 	| view |
 	view := self startedView.
 	view clickCell: 2 @ 2.
-	self assert: view panel hintLines first equals: 'Rejected: the cell is water'.
+	self assert: view panel hintLines first equals: 'The cell is water'.
 	self assert: (battle fighterNamed: 'Ann') position equals: 1 @ 1.
 	self assert: view isWaitingForPerson.
 	self assertLogOf: view
@@ -879,7 +878,7 @@ SkBattleViewTest >> testStartWaitsForThePerson [
 	view := self startedView.
 	self assert: view isWaitingForPerson.
 	self assert: view panel statusLines asArray equals: #( 'Round 1: Ann''s turn' '6 AP, 3 MP' ).
-	self assert: view panel hintLines first equals: 'Click a white cell to walk there.'.
+	self assert: view panel hintLines first equals: '1-2: spells, Return: end turn, R: rotate'.
 	self assert: view panel buttonNames asArray equals: #( '1 Strike (3 AP)' '2 Bolt (2 AP)' 'End turn' ).
 	self assert: view chosenSpell isNil.
 	self assert: view board selectedEntity name equals: 'Ann'.
@@ -1042,6 +1041,19 @@ SkBattleViewTest >> testTheKeysStillWorkAfterAClickOnAButton [
 ]
 
 { #category : 'tests' }
+SkBattleViewTest >> testTheLogLeavesOutWhatTheBoardShows [
+	"No line for a walk nor for the end of a turn, and a cast does not say where."
+
+	| view |
+	view := self startedView.
+	view clickCell: 1 @ 2.
+	self cast: 'Bolt' at: 3 @ 1 in: view.
+	view endTurn.
+	self assert: view panel logLines asArray equals: #( 'Round 1: Ann' 'Ann casts Bolt' 'Bob loses 2 HP, 2 left'
+	   'Round 1: Bob' )
+]
+
+{ #category : 'tests' }
 SkBattleViewTest >> testTheLogShowsWhatAnAISaysAsANote [
 
 	| view lines note |
@@ -1051,7 +1063,7 @@ SkBattleViewTest >> testTheLogShowsWhatAnAISaysAsANote [
 	view := self startedView.
 	view endTurn.
 	lines := view panel logLines.
-	self assert: (lines copyFrom: 4 to: 5) asArray equals: #( 'Bob: Coming for Ann' 'Bob steps from (3@1) to (2@1), facing west' ).
+	self assert: (lines first: 3) asArray equals: #( 'Round 1: Ann' 'Round 1: Bob' 'Bob: Coming for Ann' ).
 	note := view panel logLabels detect: [ :each | each text asString = 'Bob: Coming for Ann' ].
 	self assert: (self colorOf: note) equals: SkBattlePanel noteColor.
 	self assertLogOf: view
@@ -1130,7 +1142,7 @@ SkBattleViewTest >> testUnshownTheEffectsTakeNoTime [
 
 { #category : 'tests' }
 SkBattleViewTest >> testWatchingShowsAllAndASideShownAtOnceShowsWhatItKnows [
-	"Without a viewer, all is drawn and logged. Shown for red at once, as when the sight changes, the log keeps what red knows whatever it saw: Bob's steps go, the beacon he took stays."
+	"Without a viewer, all is drawn and logged. Shown for red at once, as when the sight changes, the log keeps what red knows whatever it saw: the beacon Bob took stays."
 
 	| view lines |
 	battle := self duelInFog.
@@ -1142,8 +1154,7 @@ SkBattleViewTest >> testWatchingShowsAllAndASideShownAtOnceShowsWhatItKnows [
 	self assert: view board map notedCells asArray equals: { (2 @ 0) }.
 	view viewer: #red.
 	lines := view panel logLines.
-	self deny: (lines anySatisfy: [ :each | each beginsWith: 'Bob steps' ]).
-	self assert: (lines includes: 'Bob takes the beacon at (3@1)').
+	self assert: (lines includes: 'Bob takes a beacon').
 	self assert: (self veilsOn: view board) > 0
 ]
 

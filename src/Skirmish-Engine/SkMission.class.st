@@ -241,7 +241,7 @@ SkMission class >> theMillHill [
 						    ai: SkTacticianAI) } ])
 		  aims: { (SkHoldOutAim team: #red round: 5) };
 		  briefing:
-			  'Nessa, the lamp keeper of the mill, is alone on her hill, and Vesk''s men come from every side. The village will send help, but not before round 5 ends. Two paths lead up, and the rest is cliff. Keep the hill until then.';
+			  'Nessa, the lamp keeper of the mill, is alone on her hill, and Vesk''s men come from every side. The village will send help, but not before round 5 ends. Keep the hill until then.';
 		  closing:
 			  'The men of the village come up the hill with forks and torches, and Vesk''s men run. Nessa has kept a flame from the last beacon alive in a lantern. It must reach the gate of the marsh.';
 		  goals: {
@@ -377,7 +377,7 @@ SkMission class >> theTollTower [
 						    ai: SkSentryAI) } ])
 		  aims: { (SkFallAim team: #red fighter: 'Captain Rusk') };
 		  briefing:
-			  'Captain Rusk holds the toll tower for Vesk. It has a gate, a stair on each side, and walls nobody climbs. His men have the height, and a healer. But they are paid by the day: without their captain, they will not fight.';
+			  'Captain Rusk holds the toll tower for Vesk. His men have the height, and a healer. But they are paid by the day: without their captain, they will not fight.';
 		  closing: 'Rusk''s men lay down their bows. In his room lies a map of the three fires of the pass, with a cross on each.';
 		  goals: {
 				  SkWinGoal new.

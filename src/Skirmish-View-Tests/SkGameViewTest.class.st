@@ -56,7 +56,7 @@ SkGameViewTest >> testAChallengeDuringWhichAnAIChangedDoesNotCount [
 		self
 			assert: game battleView panel statusLines asArray
 			equals: #( 'Team red wins in round 2' 'Met: win' 'Met: win by round 2' 'Not counted: the AIs changed during the fight.' ).
-		self assert: (game progressIn: challenge) equals: 'Not tried' ] ensure: [
+		self assert: (game progressIn: challenge) equals: '' ] ensure: [
 			SkEngineTestCase
 				removeClassNamed: #SkTestChangingAI;
 				removePackageNamed: self packageOfTeams ]
@@ -145,7 +145,7 @@ SkGameViewTest >> testAFightWatchedOffersItsReport [
 	self assert: fight panel buttonNames asArray equals: #( 'Again' 'Report' ).
 	self press: 'Report' in: fight.
 	self assert: game battleView isNil.
-	self assertCollection: (self labelsIn: game) includesAll: #( 'Trio vs Phalanx on Field' 'The turns that cost Trio the most' ).
+	self assertCollection: (self labelsIn: game) includesAll: #( 'Trio vs Phalanx on Field' 'Costliest turns for Trio' ).
 	chart := (game allChildrenBreadthFirstSelect: [ :each | each isKindOf: SkBalanceChart ]) first.
 	self assert: chart columns size equals: fight replay size.
 	self press: 'Fight' in: game.
@@ -571,7 +571,7 @@ SkGameViewTest >> testTheMenuListsTheChallengesNotTriedYet [
 
 	| game |
 	game := SkGameView new.
-	SkChallenge all do: [ :each | self assert: (self progressIn: game of: each name) equals: 'Not tried' ]
+	SkChallenge all do: [ :each | self assert: (self progressIn: game of: each name) equals: '' ]
 ]
 
 { #category : 'tests - menu' }
@@ -628,7 +628,7 @@ SkGameViewTest >> testTheReportOfATournamentsMatchLeadsBackToTheStandings [
 					 SkTeam brawlers }
 			 maps: { SkArenaMap field }).
 	self press: 'Report' in: game.
-	self assert: ((self labelsIn: game) includes: 'The turns that decide it').
+	self assert: ((self labelsIn: game) includes: 'Turning points').
 	self press: 'Tournament' in: game.
 	self assert: ((self labelsIn: game) includes: 'Standings')
 ]
@@ -645,9 +645,9 @@ SkGameViewTest >> testTheReportShowsAFightPausedInAPanelAndLooksForTheTurnsThatD
 	self assert: game battleView turn equals: report costliestTurns first number - 1.
 	self deny: game battleView isRunning.
 	self press: 'Close' in: game picture.
-	self press: 'Look for them' in: game.
+	self press: 'Find them' in: game.
 	self assert: report hasTriedOtherTurns.
-	self press: 'See the other' in: game.
+	self press: 'See with the tactician' in: game.
 	self assert: game picture title equals: 'The tactician plays turn ' , report otherTurns first turn number printString.
 	self press: 'Last' in: game battleView bar.
 	self assert: game battleView battle logString equals: report otherTurns first result battle logString

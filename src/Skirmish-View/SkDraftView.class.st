@@ -92,7 +92,7 @@ SkDraftView >> newHeader [
 	^ self column: {
 			  question.
 			  (self note:
-				   ('{1} places its fighters at the same time: they may not start where you see them.' format: { self otherTeam name })) }
+				   ('{1} may move its fighters too.' format: { self otherTeam name })) }
 ]
 
 { #category : 'building' }
@@ -183,12 +183,12 @@ SkDraftView >> place [
 SkDraftView >> question [
 	"What the person must decide now."
 
-	draft step = #ban ifTrue: [ ^ 'Ban a character of {1}: it will not fight.' format: { self otherTeam name } ].
+	draft step = #ban ifTrue: [ ^ 'Ban a character of {1}' format: { self otherTeam name } ].
 	draft step = #pick ifTrue: [
-			^ 'Pick a fighter: number {1} of {2}.' format: {
+			^ 'Pick fighter {1} of {2}' format: {
 					  (sheet picks size + 1).
 					  SkTeam fightersPerTeam } ].
-	^ 'Place your fighters: click one, then the cell where it starts. On another fighter, they change places.'
+	^ 'Place your fighters'
 ]
 
 { #category : 'initialization' }

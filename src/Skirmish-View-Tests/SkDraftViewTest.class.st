@@ -31,10 +31,10 @@ SkDraftViewTest >> testAPersonBansPicksPlacesThenFights [
 
 	| game view |
 	game := self play: #blue red: SkTeam guild blue: SkTeam guild.
-	self assert: ((self labelsIn: game) includes: 'Ban a character of Guild: it will not fight.').
+	self assert: ((self labelsIn: game) includes: 'Ban a character of Guild').
 	self assert: ((self labelsOfButtonsIn: game) count: [ :each | each = 'Ban' ]) equals: 5.
 	self press: 'Ban' in: game.
-	self assert: ((self labelsIn: game) includes: 'Pick a fighter: number 1 of 3.').
+	self assert: ((self labelsIn: game) includes: 'Pick fighter 1 of 3').
 	self assert: ((self labelsOfButtonsIn: game) count: [ :each | each = 'Pick' ]) equals: 4.
 	self assert: ((self labelsIn: game) count: [ :each | each = 'Banned' ]) equals: 2.
 	self assert: ((self labelsIn: game) count: [ :each | each = 'Fights' ]) equals: 1.
@@ -65,7 +65,7 @@ SkDraftViewTest >> testInAWindowTheCoachesThinkInAJob [
 	space root addChild: game.
 	game play: #red in: (SkMatch red: SkTeam guild blue: SkTeam guild on: SkArenaMap field).
 	self assert: game isRunningAJob.
-	space waitUntilTrue: [ (self labelsIn: game) includes: 'Ban a character of Guild: it will not fight.' ].
+	space waitUntilTrue: [ (self labelsIn: game) includes: 'Ban a character of Guild' ].
 	self deny: game isRunningAJob
 ]
 

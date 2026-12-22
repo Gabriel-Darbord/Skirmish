@@ -14,6 +14,13 @@ SkBeaconTaken >> isShownOn: aBoardMap [
 ]
 
 { #category : '*Skirmish-View' }
+SkBeaconTaken >> logLine [
+	"The board shows which."
+
+	^ fighter name , ' takes a beacon'
+]
+
+{ #category : '*Skirmish-View' }
 SkBeaconTaken >> playOn: aBattleView [
 
 	aBattleView showBeaconTaken: self

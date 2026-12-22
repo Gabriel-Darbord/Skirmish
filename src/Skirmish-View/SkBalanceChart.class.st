@@ -148,9 +148,9 @@ SkBalanceChart >> newKey [
 	"What the bars, the numbers and the dots mean."
 
 	| key |
-	key := 'Above the line red is ahead, below it blue is: in HP, danger, statuses and beacons held. Under the bars, the rounds.'.
+	key := 'Who leads after each turn: HP, danger, statuses, beacons.'.
 	report hasLoser ifFalse: [ ^ self note: key ].
-	^ self note: ('{1} A dot: a turn that cost {2} the most.' format: {
+	^ self note: ('{1} Dots: the costliest for {2}.' format: {
 				   key.
 				   report losingTeam name })
 ]
@@ -204,7 +204,7 @@ SkBalanceChart >> setReport: aMatchReport [
 
 	report := aMatchReport.
 	clickAction := [ :turn |  ].
-	line := self label: 'Point at a turn to read it. Click it to see the fight from there.'.
+	line := self label: 'Click a turn to watch from there.'.
 	self
 		layout: (BlLinearLayout vertical cellSpacing: 6);
 		constraintsDo: [ :c |

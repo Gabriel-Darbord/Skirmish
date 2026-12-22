@@ -17,6 +17,13 @@
 
 New to the game? Start with the first mission or the first puzzle.
 
+## Before a fight
+
+- A team with reserves loses one to a ban of the other side, then picks three of
+  those left.
+- To place a fighter, click it, then a start cell. On another of your fighters,
+  the two change places. The enemy places its own at the same time.
+
 ## A fight
 
 - Fighters play one after the other. A turn has action points (AP) for spells

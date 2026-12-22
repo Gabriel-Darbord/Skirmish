@@ -101,7 +101,7 @@ SkReportViewTest >> testTheCostliestTurnsShowTheMatchFromJustBefore [
 	view := (SkReportView on: report) whenWatchingDo: [ :result :skipped :title | watched := result -> skipped ].
 	self
 		assertCollection: (self labelsIn: view)
-		includesAll: { 'The turns that cost Trio the most' } , (report costliestTurns collect: [ :each | each printString ]).
+		includesAll: { 'Costliest turns for Trio' } , (report costliestTurns collect: [ :each | each printString ]).
 	self press: 'See' in: view.
 	self assert: watched equals: report result -> (report costliestTurns first number - 1)
 ]
@@ -114,17 +114,17 @@ SkReportViewTest >> testTheTurnsThatDecideShowOnceLookedFor [
 	report := self report.
 	asked := false.
 	view := (SkReportView on: report) whenLookingDo: [ asked := true ].
-	self deny: ((self labelsOfButtonsIn: view) includes: 'See the other').
-	self press: 'Look for them' in: view.
+	self deny: ((self labelsOfButtonsIn: view) includes: 'See with the tactician').
+	self press: 'Find them' in: view.
 	self assert: asked.
 	report tryOtherTurnsDo: [ :try :total |  ].
 	view := (SkReportView on: report) whenWatchingDo: [ :result :skipped :title | watched := result -> skipped ].
 	best := report otherTurns first.
-	self deny: ((self labelsOfButtonsIn: view) includes: 'Look for them').
+	self deny: ((self labelsOfButtonsIn: view) includes: 'Find them').
 	self assertCollection: (self labelsIn: view) includesAll: {
 			view otherTurnsSummary.
 			best turn printString.
 			(view endOf: best) }.
-	self press: 'See the other' in: view.
+	self press: 'See with the tactician' in: view.
 	self assert: watched equals: best result -> (best turn number - 1)
 ]

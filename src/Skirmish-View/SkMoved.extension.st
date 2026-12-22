@@ -14,6 +14,13 @@ SkMoved >> isShownOn: aBoardMap [
 ]
 
 { #category : '*Skirmish-View' }
+SkMoved >> logLine [
+	"The board shows the way."
+
+	^ nil
+]
+
+{ #category : '*Skirmish-View' }
 SkMoved >> playOn: aBattleView [
 
 	aBattleView showStep: self

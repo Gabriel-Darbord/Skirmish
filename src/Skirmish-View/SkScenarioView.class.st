@@ -1,7 +1,7 @@
 "
 I show a challenge or a mission before it starts: its briefing, what to do, its goals, how far the player got, and who fights, the player's side and the other, each in its colour.
 
-Under them come the ways to start it, which SkGameView offers: to play it by hand (offerPlay:), or to have AIs play the player's side (offerAIs:named:do:). The second has a row for each fighter of the player, with the list of AIs, the one that would play it chosen, and Browse, which opens its code. The AIs of the other side are the scenario's own: nobody chooses them, and I say so.
+Under them come the ways to start it, which SkGameView offers: to play it by hand (offerPlay:), or to have AIs play the player's side (offerAIsNamed:do:). The second has a row for each fighter of the player, with the list of AIs, the one that would play it chosen, and Browse, which opens its code. The AIs of the other side are the scenario's own: nobody chooses them.
 
 The player's AIs are in the dictionary I am given, by fighter name: I change it in place.
 "
@@ -51,9 +51,12 @@ SkScenarioView >> build [
 { #category : 'building' }
 SkScenarioView >> goalsLine [
 
-	^ 'Goals: {1}. {2}.' format: {
-			  (', ' join: (scenario goals collect: [ :each | each printString ])).
-			  summary }
+	| goals |
+	goals := 'Goals: {1}.' format: { (', ' join: (scenario goals collect: [ :each | each printString ])) }.
+	^ summary ifEmpty: [ goals ] ifNotEmpty: [
+			  '{1} {2}.' format: {
+					  goals.
+					  summary } ]
 ]
 
 { #category : 'initialization' }
@@ -132,11 +135,10 @@ SkScenarioView >> newSides [
 ]
 
 { #category : 'offering' }
-SkScenarioView >> offerAIs: aString named: aName do: aBlock [
-	"Offer to have AIs play the player's side: aString says so, over the list for each fighter, and the button aName runs aBlock."
+SkScenarioView >> offerAIsNamed: aName do: aBlock [
+	"Offer to have AIs play the player's side: a list for each fighter, and the button aName, which runs aBlock."
 
-	self addChild: (self column:
-			 { (self label: aString) } , (scenario fighters collect: [ :each | self newRowOf: each ])
+	self addChild: (self column: { (self label: 'Your AIs') } , (scenario fighters collect: [ :each | self newRowOf: each ])
 			 , { (TacButton label: aName do: aBlock) })
 ]
 
@@ -144,9 +146,7 @@ SkScenarioView >> offerAIs: aString named: aName do: aBlock [
 SkScenarioView >> offerPlay: aBlock [
 	"Offer to play the scenario by hand: aBlock starts it."
 
-	self addChild: (self row: {
-				 (TacButton label: 'Play' do: aBlock).
-				 (self label: 'You move your side yourself. Those against you have their own AIs.') })
+	self addChild: (TacButton label: 'Play' do: aBlock)
 ]
 
 { #category : 'initialization' }

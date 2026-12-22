@@ -79,9 +79,9 @@ SkStoryViewTest >> testAMissionWonByAIsIsMarkedSoAndShowsItsClosing [
 	self press: 'Next' in: game battleView.
 	self assertCollection: (self labelsIn: game) includesAll: { (SkMission all at: 2) name }.
 	self press: 'Story' in: game.
-	self assert: (self noteOf: game at: '1. The ford') equals: 'By hand: Not tried. By AIs: Solved'.
+	self assert: (self noteOf: game at: '1. The ford') equals: 'By AIs: Solved'.
 	self press: 'Menu' in: game.
-	self assert: (self noteOf: game at: 'The Lamp Company') equals: ('1 of {1} missions won' format: { SkMission all size })
+	self assert: (self noteOf: game at: 'The Lamp Company') equals: ('1/{1} won' format: { SkMission all size })
 ]
 
 { #category : 'tests' }
@@ -93,10 +93,22 @@ SkStoryViewTest >> testAPuzzleNotSolvedInItsRoundIsLost [
 	game playPuzzle: puzzle.
 	[ game battleView isWaitingForPerson ] whileTrue: [ game battleView endTurn ].
 	self assert: game battleView battle isOver.
-	self assert: game battleView panel statusLines last equals: 'Not solved: the enemies are still there.'.
+	self assert: game battleView panel statusLines last equals: 'Not solved'.
 	self press: 'Again' in: game battleView.
 	self assert: game battleView isWaitingForPerson.
 	self deny: (SkProgress default isWon: puzzle by: #hand)
+]
+
+{ #category : 'tests' }
+SkStoryViewTest >> testAPuzzleSaysWhichAISolvesIt [
+	"The tactician finds a push into the lava, but no way to get behind Grim."
+
+	| game |
+	game := SkGameView new.
+	game showPuzzles.
+	self press: 'Try it on all' in: game.
+	self assert: (self noteOf: game at: 'Over the edge') equals: 'SkTacticianAI solves it'.
+	self assert: (self noteOf: game at: 'From behind') equals: ''
 ]
 
 { #category : 'tests' }
@@ -163,15 +175,14 @@ SkStoryViewTest >> testAnAITriesEveryPuzzle [
 
 { #category : 'tests' }
 SkStoryViewTest >> testOnlyThePlayersSideHasAIsToChoose [
-	"A list for each of the two of the company, none for the three against them, and the lists come after Play, under the words that say what they are for."
+	"A list for each of the two of the company, none for the three against them, and the lists come after Play, under their title."
 
 	| game labels |
 	game := SkGameView new.
 	game showMission: SkMission theFord.
 	self assert: (self chosenIn: game) size equals: 2.
 	#( 'Odo' 'Wyn' ) do: [ :each | self assert: (self chosenIn: (self rowOf: game named: each)) size equals: 1 ].
-	self assert: ((self labelsIn: game) includes: 'Or have AIs play your side in your place:').
-	self assert: ((self labelsIn: game) includes: 'You move your side yourself. Those against you have their own AIs.').
+	self assert: ((self labelsIn: game) includes: 'Your AIs').
 	labels := (self rowOf: game named: 'Odo') parent children collect: [ :each | each class ].
 	self assert: labels first equals: BlTextElement.
 	self assert: labels last equals: TacButton
@@ -190,16 +201,16 @@ SkStoryViewTest >> testTheMenuLeadsToTheStoryAndThePuzzles [
 
 	| game |
 	game := SkGameView new.
-	self assert: (self noteOf: game at: 'The Lamp Company') equals: ('0 of {1} missions won' format: { SkMission all size }).
-	self assert: (self noteOf: game at: 'Win in one round') equals: ('0 of {1} puzzles solved' format: { SkPuzzle all size }).
+	self assert: (self noteOf: game at: 'The Lamp Company') equals: ('0/{1} won' format: { SkMission all size }).
+	self assert: (self noteOf: game at: 'Win in one round') equals: ('0/{1} solved' format: { SkPuzzle all size }).
 	self press: 'Story' in: game.
 	SkMission all withIndexDo: [ :each :index |
 			self
 				assert: (self noteOf: game at: ('{1}. {2}' format: {
 								  index.
 								  each name }))
-				equals: 'By hand: Not tried. By AIs: Not tried' ].
+				equals: '' ].
 	self press: 'Menu' in: game.
 	self press: 'Puzzles' in: game.
-	SkPuzzle all do: [ :each | self assert: (self noteOf: game at: each name) equals: 'Not solved yet' ]
+	SkPuzzle all do: [ :each | self assert: (self noteOf: game at: each name) equals: '' ]
 ]

@@ -69,7 +69,7 @@ SkTeamBuilderTest >> testANewTeamShowsWhereSaveWritesItAndThatItCanFight [
 
 	self assertCollection: (self labelsIn: builder) includesAll: {
 			('Save writes {1}.' format: { builder draft methodName }).
-			'The team can fight.' }.
+			'Ready' }.
 	self assert: (self fields collect: [ :each | each text ] as: Array) equals: {
 			builder draft name.
 			'Kara'.
@@ -86,7 +86,7 @@ SkTeamBuilderTest >> testAReserveIsAddedAndRemovedWhileTheTeamHasRoom [
 	self assert: ((self labelsOfButtonsIn: builder) count: [ :each | each = 'Remove' ]) equals: 4.
 	self press: 'Add a reserve' in: builder.
 	self deny: ((self labelsOfButtonsIn: builder) includes: 'Add a reserve').
-	self assert: ((self labelsIn: builder) includes: 'The team can fight.').
+	self assert: ((self labelsIn: builder) includes: 'Ready').
 	self press: 'Remove' in: (self card: 1).
 	self assert: (builder draft characters collect: [ :each | each name ]) equals: #( 'Sol' 'Mira' 'Finn' 'Nyx' ).
 	self assert: builder cards size equals: 4.
@@ -99,9 +99,9 @@ SkTeamBuilderTest >> testASpellIsDroppedThenAnotherPickedButNoMoreThanThree [
 	| card |
 	card := self card: 1.
 	self deny: (self enabled: 'Crush' in: card).
-	self assert: ((self labelsIn: card) includes: 'Spells: 3 of 3 picked. Drop one to pick another.').
+	self assert: ((self labelsIn: card) includes: 'Spells: 3/3').
 	self press: 'Strike' in: card.
-	self assert: ((self labelsIn: card) includes: 'Spells: 2 of 3 picked').
+	self assert: ((self labelsIn: card) includes: 'Spells: 2/3').
 	self assert: (self enabled: 'Crush' in: card).
 	self press: 'Crush' in: card.
 	self assert: (self selectedIn: card) equals: #( 'Crush' 'Shove' 'Charge' ).
@@ -130,7 +130,7 @@ SkTeamBuilderTest >> testEditingCodeTheBuilderDidNotWriteSaysSaveRewritesIt [
 	^ SkTeam named: ''Blades'' characters: { SkCharacter named: ''Ann'' kit: SkKit rogue ai: SkBruteAI. SkCharacter named: ''Bob'' kit: SkKit rogue ai: SkBruteAI. SkCharacter named: ''Cid'' kit: SkKit rogue ai: SkBruteAI }'.
 	builder := SkTeamBuilder on: (SkTeamDraft editing: (SkTeam fromMethod: teams class >> #blades)).
 	self assert: ((self labelsIn: builder) includes:
-			 'Save rewrites this method its own way: its comments, and what the builder cannot show, will be lost.').
+			 'Save rewrites this method: comments and hand-written code will be lost.').
 	self press: 'Save' in: builder.
 	self deny: ((self labelsIn: builder) anySatisfy: [ :each | each beginsWith: 'Save rewrites' ])
 ]

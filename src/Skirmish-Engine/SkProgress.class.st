@@ -71,10 +71,10 @@ SkProgress >> note: aVerdict of: aScenario by: aWay [
 
 { #category : 'printing' }
 SkProgress >> summaryOf: aScenario by: aWay [
-	"How far the player got, for a person to read: 'Not tried', 'Best: 1 of 2 goals', or 'Solved'."
+	"How far the player got, for a person to read: 'Best: 1 of 2 goals', 'Solved', or nothing before a first try."
 
 	| best |
-	best := self bestOf: aScenario by: aWay ifNone: [ ^ 'Not tried' ].
+	best := self bestOf: aScenario by: aWay ifNone: [ ^ '' ].
 	^ best isComplete
 		  ifTrue: [ 'Solved' ]
 		  ifFalse: [ 'Best: ' , best printString ]

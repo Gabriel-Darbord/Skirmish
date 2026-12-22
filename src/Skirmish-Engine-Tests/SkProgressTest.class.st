@@ -11,13 +11,13 @@ SkProgressTest >> testItKeepsTheBestVerdictOfEachWay [
 	| progress mission |
 	progress := SkProgress new.
 	mission := SkMission named: 'The ford'.
-	self assert: (progress summaryOf: mission by: #hand) equals: 'Not tried'.
+	self assert: (progress summaryOf: mission by: #hand) equals: ''.
 	self deny: (progress isWon: mission by: #hand).
 	progress note: (self verdictMeeting: 1 of: mission) of: mission by: #hand.
 	progress note: (self verdictMeeting: 0 of: mission) of: mission by: #hand.
 	self assert: (progress summaryOf: mission by: #hand) equals: 'Best: 1 of 2 goals'.
 	self assert: (progress isWon: mission by: #hand).
-	self assert: (progress summaryOf: mission by: #ais) equals: 'Not tried'.
+	self assert: (progress summaryOf: mission by: #ais) equals: ''.
 	progress note: (self verdictMeeting: 2 of: mission) of: mission by: #ais.
 	self assert: (progress summaryOf: mission by: #ais) equals: 'Solved'
 ]

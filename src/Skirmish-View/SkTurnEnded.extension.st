@@ -18,3 +18,10 @@ SkTurnEnded >> isShownOn: aBoardMap [
 
 	^ true
 ]
+
+{ #category : '*Skirmish-View' }
+SkTurnEnded >> logLine [
+	"The next turn starts at once."
+
+	^ nil
+]
