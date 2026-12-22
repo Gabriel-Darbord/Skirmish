@@ -237,3 +237,25 @@ SkMoveTest >> testTheCellAFighterLeftStaysReadOnly [
 	self assert: moved from equals: 1 @ 1.
 	self assert: moved from isReadOnlyObject
 ]
+
+{ #category : 'tests' }
+SkMoveTest >> testTheReachIsWithWhatIsLeftOnItsTurnElseWithTheNextTurnsMp [
+	"Ann, whose turn it is, has 1 of her 3 MP left. Bob, at the far end, has 3 for his next turn, and stops at Ann."
+
+	| battle ann bob |
+	battle := self battleOn: #( '0000000' ) with: {
+			          ((self fighter: 'Ann' team: #red at: 1 @ 1)
+				           initiative: 2;
+				           yourself).
+			          (self fighter: 'Bob' team: #blue at: 7 @ 1) }.
+	ann := battle fighterNamed: 'Ann'.
+	bob := battle fighterNamed: 'Bob'.
+	battle apply: (SkMove fighter: 'Ann' to: 3 @ 1).
+	self assertCollection: (battle reachOf: ann) hasSameElements: {
+			(2 @ 1).
+			(4 @ 1) }.
+	self assertCollection: (battle reachOf: bob) hasSameElements: {
+			(4 @ 1).
+			(5 @ 1).
+			(6 @ 1) }
+]

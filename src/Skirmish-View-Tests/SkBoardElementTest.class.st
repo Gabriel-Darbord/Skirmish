@@ -14,10 +14,35 @@ SkBoardElementTest >> boardReporting: aBlock [
 		  yourself
 ]
 
+{ #category : 'helpers' }
+SkBoardElementTest >> boardWhereAnnKnows: aSpell [
+	"A board where Ann, of 6 AP and 3 MP at 0@0 of the grid, is to play, with aSpell chosen. Bob is at 2@0."
+
+	battle := self duelWithAnnSpells: { aSpell }.
+	^ self boardWithAnnChoosing: aSpell name
+]
+
+{ #category : 'helpers' }
+SkBoardElementTest >> boardWithAnnChoosing: aNameOrNil [
+
+	| board |
+	board := self boardReporting: [ :cell |  ].
+	board map chooseSpell: aNameOrNil.
+	board showSelection: (board map entityNamed: 'Ann').
+	^ board
+]
+
 { #category : 'tests' }
 SkBoardElementTest >> centreOf: points [
 
 	^ (points inject: 0 @ 0 into: [ :sum :each | sum + each ]) / points size
+]
+
+{ #category : 'helpers' }
+SkBoardElementTest >> labelsAimedOn: aBoard [
+	"What aBoard says of the hovered cell."
+
+	^ aBoard aimMarkers flatCollect: [ :each | self labelsIn: each ] as: Array
 ]
 
 { #category : 'tests' }
@@ -143,6 +168,55 @@ SkBoardElementTest >> testFogVeilsTheCellsTheViewerDoesNotSee [
 ]
 
 { #category : 'tests' }
+SkBoardElementTest >> testHoveringAFighterShowsWhereItCouldWalk [
+	"Bob has 3 MP on his next turn. With a spell chosen, a fighter is a target: its walks would hide where the spell goes."
+
+	| board bob |
+	board := self boardWithAnnChoosing: nil.
+	bob := board map entityNamed: 'Bob'.
+	board hoverCell: bob position.
+	self assert: board aimMarkers size equals: (board map reachOf: bob) size.
+	self denyEmpty: board aimMarkers.
+	board := self boardWithAnnChoosing: 'Strike'.
+	board hoverCell: bob position.
+	self assertEmpty: board aimMarkers
+]
+
+{ #category : 'tests' }
+SkBoardElementTest >> testHoveringAPushShowsWhereItsTargetEnds [
+	"An arrow, a ghost of Bob on the cell where he ends, and what he loses above it. They are above the badges, which stay the last children: IsoMapElement counts on it."
+
+	| board bob ghost |
+	board := self boardWhereAnnKnows: (self bolt withPush: 1).
+	bob := board map entityNamed: 'Bob'.
+	board hoverCell: 2 @ 0.
+	self assert: board aimMarkers size equals: 3.
+	self assert: (self labelsAimedOn: board) equals: #( '-2' ).
+	ghost := board aimMarkers second.
+	self assert: ghost constraints position equals: (board boundsOf: bob at: 3 @ 0) origin.
+	self assert: bob position equals: 2 @ 0.
+	self assert: (board children last children first text asString beginsWith: 'Bob').
+	board aimMarkers do: [ :each | self assert: each elevation > board children last elevation ]
+]
+
+{ #category : 'tests' }
+SkBoardElementTest >> testHoveringAWalkShowsItsWayAndItsCost [
+	"A mark on each of the three cells Ann would step on, and the MP it takes. Nothing where she cannot go, nor once the pointer left."
+
+	| board |
+	board := self boardWithAnnChoosing: nil.
+	board hoverCell: 0 @ 2.
+	self assert: board aimMarkers size equals: 3.
+	self assert: (self labelsAimedOn: board) equals: #( '2 MP' ).
+	board hoverCell: 1 @ 1.
+	self assertEmpty: board aimMarkers.
+	board hoverCell: 0 @ 1.
+	self assert: board aimMarkers size equals: 2.
+	board hoverCell: nil.
+	self assertEmpty: board aimMarkers
+]
+
+{ #category : 'tests' }
 SkBoardElementTest >> testQuickClicksOnTheBoardAllCount [
 	"A person who places fighters clicks one, then its cell, faster than two clicks apart."
 
@@ -194,6 +268,18 @@ SkBoardElementTest >> testTheBadgesOfFightersSideBySideDoNotCover [
 ]
 
 { #category : 'tests' }
+SkBoardElementTest >> testTheCellsASpellReachesWhereItMayNotBeCastArePaler [
+	"Bolt reaches 3 cells: the hill at 3@2 hides the cell behind it. A walk has no such cells."
+
+	| board |
+	board := self boardWithAnnChoosing: nil.
+	self assertEmpty: board rangeMarkers.
+	board := self boardWithAnnChoosing: 'Bolt'.
+	self denyEmpty: board rangeMarkers.
+	self assert: board rangeMarkers size + board reachableCells size equals: (board map rangeOf: board selectedEntity) size
+]
+
+{ #category : 'tests' }
 SkBoardElementTest >> testTheCellsToReachAreDiamondsInTheColourOfTheirTeam [
 
 	| fight board goals |
@@ -218,4 +304,37 @@ SkBoardElementTest >> testTheCellsToReachAreDiamondsInTheColourOfTheirTeam [
 		         yourself.
 	goals := board children select: [ :each | each border width = 3 and: [ each border paint color = (board map colorOfTeam: #red) ] ].
 	self assert: goals size equals: 2
+]
+
+{ #category : 'tests' }
+SkBoardElementTest >> testTheHoveredCellIsToldOnce [
+
+	| board told |
+	told := OrderedCollection new.
+	board := self boardReporting: [ :cell |  ].
+	board whenCellHoveredDo: [ :cellOrNil | told add: cellOrNil ].
+	board
+		hoverCell: 1 @ 2;
+		hoverCell: 1 @ 2;
+		hoverCell: nil.
+	self assert: told asArray equals: {
+			(2 @ 3).
+			nil }
+]
+
+{ #category : 'tests' }
+SkBoardElementTest >> testTheRightButtonIsNoClickOnACell [
+
+	| element clicked other |
+	clicked := OrderedCollection new.
+	other := OrderedCollection new.
+	element := self boardReporting: [ :cell | clicked add: cell ].
+	element whenSecondaryClickDo: [ :cellOrNil | other add: cellOrNil ].
+	space root addChild: element.
+	space settle.
+	element eventSimulator
+		clickButton: BlMouseButton secondary
+		at: (element localPointToGlobal: (self centreOf: (element topOfCell: 1 @ 2))).
+	self assertEmpty: clicked.
+	self assert: other asArray equals: { (2 @ 3) }
 ]

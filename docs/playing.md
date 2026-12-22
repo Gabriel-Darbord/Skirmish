@@ -7,7 +7,7 @@
 | Part | What it is |
 |---|---|
 | Arena | Two teams and a map, with fog or not. Watch the AIs fight, or play one side. |
-| The Lamp Company | The story: six missions, each with something else to do. Play them by hand, or send your AIs. |
+| The Lamp Company | The story: six missions, each with something else to do. Play your side by hand, or have AIs play it. |
 | Win in one round | Puzzles. Start over as often as you like, or see the solution. |
 | Challenges | A battle to win by writing better AIs. Nobody plays these by hand. |
 | Teams | Build a team, or edit one of yours. |
@@ -21,13 +21,27 @@ New to the game? Start with the first mission or the first puzzle.
 
 - Fighters play one after the other. A turn has action points (AP) for spells
   and movement points (MP) for walking.
-- Choose Move or a spell in the panel. The board tints the cells where you can
-  use it: click one. End turn passes to the next fighter.
+- Click a white cell to walk there. To cast, choose a spell in the panel, then
+  click a blue cell. In a pale blue cell, the spell reaches but cannot be cast,
+  often because something is in the way. End turn passes to the next fighter.
+- Before you click, the board shows what will happen: the way you walk and its
+  cost, the HP each fighter loses or gains, who dies, and where a push, a pull
+  or a leap ends.
+- Point at a fighter to read its HP, points, statuses and spells, and to see
+  where it can walk on its next turn. This works while AIs play too.
+- The figures under the board are in the order they play. Point at one, or
+  click it, as you would on the board.
 - The panel gives your orders when there is more to do than to defeat
   everyone. A diamond on the board marks a cell to reach, a ring a beacon.
 - A team that holds beacons gets points each round, and wins with ten.
 - In a long fight, from round 12 or later on a large map, everyone tires and
   loses HP.
+
+| Key | What it does |
+|---|---|
+| 1 to 9 | Choose a spell, or put it away |
+| Escape, or a right click | Put the chosen spell away |
+| Return | End the turn |
 
 When you watch AIs, you can pause, step, go back, and play on from any turn.
 Debug opens the Pharo debugger inside an AI's turn.

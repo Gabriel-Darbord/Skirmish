@@ -1,11 +1,13 @@
 "
-I show a battle: its board on the left, in a viewport that zooms it to fit, and a SkBattlePanel on the right. Each fighter is drawn as the figure of its kit (see SkFigures).
+I show a battle: its board, in a viewport that zooms it to fit, with the turn order (SkTimeline) under it, and a SkBattlePanel on the right. Each fighter is drawn as the figure of its class (see SkArt).
 
-I change the battle only through `SkBattle>>apply:` and `SkBattle>>play`, and I show what changed by playing back the events they answer, in order. Each event says how it is logged with a `logOn:` extension method, and how it is shown with `playOn:`: a step, a push, a pull or a leap slides the fighter. The log shows, dimmer, what each AI said of its choice. A slide pauses the playback; its end resumes it. Once all is played back, the AIs act if their turn has come, each turn on a frame of its own. If playing back fails, I show the battle as it is, and the turn starts afresh with Move chosen.
+I change the battle only through `SkBattle>>apply:` and `SkBattle>>play`, and I show what changed by playing back the events they answer, in order. Each event says how it is logged with a `logOn:` extension method, and how it is shown with `playOn:`: a step, a push, a pull or a leap slides the fighter. The log shows, dimmer, what each AI said of its choice. A slide pauses the playback; its end resumes it. Once all is played back, the AIs act if their turn has come, each turn on a frame of its own. If playing back fails, I show the battle as it is, and the turn starts afresh with no spell chosen.
 
 In a battle with aims, the panel says what the side shown must do (orderLines).
 
-When the battle waits for a person, and all is played back, the board outlines the current fighter. The panel's buttons choose Move or a spell, and the board tints the cells where the battle accepts that action. A click on a cell does the chosen action there. The battle judges every action, and I show the reason of a rejected one until the next action.
+When the battle waits for a person, and all is played back, the board outlines the current fighter and tints the cells where a click acts. A click walks there, or casts the spell chosen with a button or a key, which puts the spell away. A right click or Escape puts it away without casting. Before the click, the board shows what it would do (SkBoardElement>>showAim). The battle judges every action, and I show the reason of a rejected one until the next.
+
+Pointing at a fighter, on the board or in the turn order, shows its SkFighterCard, whoever plays.
 
 ```
 SkBattleView exampleAgainstAIs
@@ -35,15 +37,29 @@ Class {
 		'isBoardStale',
 		'isLogStale',
 		'floats',
-		'prologue'
+		'prologue',
+		'timeline',
+		'card',
+		'playing'
 	],
 	#category : 'Skirmish-View',
 	#package : 'Skirmish-View'
 }
 
+{ #category : 'accessing' }
+SkBattleView class >> digitOf: aKeyEvent [
+	"The digit whose key was pressed, or 0. Keys are known by their place, as SDL numbers them, since a French keyboard needs Shift to write a digit with those above the letters: 1 to 9 are 30 to 38 there, and 89 to 97 on the keypad."
+
+	| place |
+	place := aKeyEvent scanCode ifNil: [ ^ 0 ].
+	(place between: 30 and: 38) ifTrue: [ ^ place - 29 ].
+	(place between: 89 and: 97) ifTrue: [ ^ place - 88 ].
+	^ 0
+]
+
 { #category : 'examples' }
 SkBattleView class >> exampleAgainstAIs [
-	"Play Ann against the sample AIs of the three others: choose Move or a spell in the panel, then click a tinted cell."
+	"Play Ann against the sample AIs of the three others: click a white cell to walk there, or choose a spell and click a blue one."
 
 	<example>
 	| battle |
@@ -76,28 +92,34 @@ SkBattleView class >> on: aBattle [
 
 { #category : 'actions' }
 SkBattleView >> act: anAction [
-	"Apply anAction and play back what happened. Once all is played back, the AIs act if their turn has come. The notes of the AI that played before stay: the person may still read them."
+	"Apply anAction and play back what happened. Once all is played back, the AIs act if their turn has come. Done, a cast puts its spell away, so that the next click walks; rejected, it keeps the spell for another try. The notes of the AI that played before stay: the person may still read them."
 
 	rejection := nil.
+	(battle isLegal: anAction) ifTrue: [ board map chooseSpell: nil ].
 	self playBack: (battle apply: anAction)
 ]
 
 { #category : 'panel' }
 SkBattleView >> actionLine [
-	"What a click does now, or that it can do nothing."
+	"What a click does now, or why it can do nothing."
 
-	board reachableCells ifEmpty: [
-		^ self chosenSpell ifNil: [ 'Nowhere to move now.' ] ifNotNil: [ :spell | 'Nowhere to cast {1} now.' format: { spell } ] ].
+	| cells |
+	cells := board reachableCells.
 	^ self chosenSpell
-		  ifNil: [ 'Click a tinted cell to move there.' ]
-		  ifNotNil: [ :spell | 'Click a tinted cell to cast {1} there.' format: { spell } ]
+		  ifNil: [ cells ifEmpty: [ 'Nowhere to walk now.' ] ifNotEmpty: [ 'Click a white cell to walk there.' ] ]
+		  ifNotNil: [ :name |
+				  cells
+					  ifEmpty: [ 'Nowhere to cast {1} now.' format: { name } ]
+					  ifNotEmpty: [ 'Click a blue cell to cast {1} there.' format: { name } ] ]
 ]
 
 { #category : 'playing' }
 SkBattleView >> awaitPerson [
+	"Take the keys too: a button clicked before, or a list closed, may have them."
 
 	board showSelection: (board map entityNamed: battle currentFighter name).
-	self refreshPanel
+	self refreshPanel.
+	self requestFocus
 ]
 
 { #category : 'accessing' }
@@ -112,28 +134,46 @@ SkBattleView >> board [
 	^ board
 ]
 
+{ #category : 'accessing' }
+SkBattleView >> card [
+	"The SkFighterCard of the fighter pointed at, or nil."
+
+	^ card
+]
+
 { #category : 'actions' }
 SkBattleView >> chooseSpell: aNameOrNil [
-	"The person chose to cast the spell named aNameOrNil, or to move when it is nil. The board tints where it may go."
+	"The person chose to cast the spell named aNameOrNil, or to walk when it is nil. The board tints where a click may act. What was rejected before no longer matters."
 
 	self isWaitingForPerson ifFalse: [ ^ self ].
+	rejection := nil.
 	board map chooseSpell: aNameOrNil.
 	self awaitPerson
 ]
 
 { #category : 'accessing' }
 SkBattleView >> chosenSpell [
-	"The name of the spell a click casts, or nil when a click moves."
+	"The name of the spell a click casts, or nil when a click walks."
 
 	^ board map chosenSpell
 ]
 
 { #category : 'actions' }
 SkBattleView >> clickCell: aCell [
-	"A person clicked aCell: do the chosen action there."
+	"A person clicked aCell: cast the chosen spell there, or walk there."
 
 	self isWaitingForPerson ifFalse: [ ^ self ].
 	self act: (board map actionOf: battle currentFighter at: aCell)
+]
+
+{ #category : 'pointing' }
+SkBattleView >> clickFighter: aName [
+	"A person clicked the fighter named aName in the turn order: with a spell chosen, it is as if they clicked it on the board."
+
+	self chosenSpell ifNil: [ ^ self ].
+	board map shownEntities
+		detect: [ :each | each name = aName ]
+		ifFound: [ :each | self clickCell: (board map battleCellOf: each position) ]
 ]
 
 { #category : 'playing' }
@@ -142,7 +182,8 @@ SkBattleView >> drawBoard [
 
 	isBoardStale ifFalse: [ ^ self ].
 	isBoardStale := false.
-	board redrawKeepingSelection
+	board redrawKeepingSelection.
+	self refreshTimeline
 ]
 
 { #category : 'playing' }
@@ -202,7 +243,9 @@ SkBattleView >> float: aString color: aColor over: aName [
 SkBattleView >> floatingTexts [
 	"The texts floating above the board now."
 
-	^ (viewport children copyWithout: board) flatCollect: [ :each |
+	^ (viewport children asArray copyWithoutAll: {
+			   board.
+			   card }) flatCollect: [ :each |
 		  each children select: [ :child | child isKindOf: BlTextElement ] thenCollect: [ :child | child text asString ] ]
 ]
 
@@ -220,6 +263,29 @@ SkBattleView >> forgetNotes [
 	board map notedCells ifEmpty: [ ^ self ].
 	board map clearNotes.
 	isBoardStale := true
+]
+
+{ #category : 'pointing' }
+SkBattleView >> hideCard [
+
+	card ifNil: [ ^ self ].
+	card removeFromParent.
+	card := nil
+]
+
+{ #category : 'panel' }
+SkBattleView >> hintLines [
+	"Why the last action was rejected, what a click does now, the chosen spell, and the keys."
+
+	| lines |
+	lines := OrderedCollection new.
+	rejection ifNotNil: [ :reason | lines add: 'Rejected: ' , reason ].
+	lines add: self actionLine.
+	self chosenSpell ifNil: [ lines add: self keysLine ] ifNotNil: [ :name |
+			lines
+				add: (battle currentFighter spellNamed: name ifNone: [ name ]) printString;
+				add: 'Right click or Escape puts it away.' ].
+	^ lines
 ]
 
 { #category : 'initialization' }
@@ -240,7 +306,8 @@ SkBattleView >> initialize [
 	self
 		layout: BlLinearLayout horizontal;
 		background: (Color r: 0.1 g: 0.1 b: 0.13);
-		extent: 1200 @ 650
+		extent: 1200 @ 650;
+		addEventHandlerOn: BlKeyDownEvent do: [ :event | self press: event ]
 ]
 
 { #category : 'testing' }
@@ -250,6 +317,16 @@ SkBattleView >> isWaitingForPerson [
 	^ isPlaying not and: [
 			  isSliding not and: [
 				  pending isEmpty and: [ battle isOver not and: [ (battle controllerOf: battle currentFighter) isAutomatic not ] ] ] ]
+]
+
+{ #category : 'panel' }
+SkBattleView >> keysLine [
+
+	| size |
+	size := battle currentFighter spells size.
+	size = 0 ifTrue: [ ^ 'Keys: Return ends the turn.' ].
+	size = 1 ifTrue: [ ^ 'Keys: 1 chooses the spell, Return ends the turn.' ].
+	^ 'Keys: 1 to {1} choose a spell, Return ends the turn.' format: { size }
 ]
 
 { #category : 'playing' }
@@ -268,10 +345,12 @@ SkBattleView >> logLines [
 
 { #category : 'playing' }
 SkBattleView >> markCurrent: aNameOrNil [
-	"Outline the badge of the fighter named aNameOrNil in white. The others, with no badge colour, are outlined in their team's colour."
+	"Outline the badge of the fighter named aNameOrNil in white, and frame it in the turn order. The others, with no badge colour, are outlined in their team's colour."
 
+	playing := aNameOrNil.
 	board map entities do: [ :each | each badgeColor: (each name = aNameOrNil ifTrue: [ Color white ]) ].
-	board redrawKeepingSelection
+	board redrawKeepingSelection.
+	self refreshTimeline
 ]
 
 { #category : 'playing' }
@@ -282,10 +361,25 @@ SkBattleView >> mayPlayNextTurn [
 ]
 
 { #category : 'initialization' }
-SkBattleView >> newBoardColumn [
-	"What stands left of the panel: the viewport of the board."
+SkBattleView >> newBoardBars [
+	"What stands under the turn order, such as the controls of a replay."
 
-	^ viewport
+	^ #(  )
+]
+
+{ #category : 'initialization' }
+SkBattleView >> newBoardColumn [
+	"What stands left of the panel: the viewport of the board, with the turn order under it."
+
+	^ BlElement new
+		  layout: BlLinearLayout vertical;
+		  constraintsDo: [ :c |
+				  c horizontal matchParent.
+				  c vertical matchParent ];
+		  addChildren: {
+				  viewport.
+				  timeline } , self newBoardBars;
+		  yourself
 ]
 
 { #category : 'effects' }
@@ -385,7 +479,7 @@ SkBattleView >> playBack: aCollection [
 	"Play back aCollection, the events of a turn or of an action."
 
 	board showSelection: nil.
-	panel removeButtons.
+	panel dimButtons.
 	pending addAll: aCollection.
 	self playPending
 ]
@@ -445,12 +539,50 @@ SkBattleView >> playedBack [
 	
 ]
 
+{ #category : 'pointing' }
+SkBattleView >> pointAtCell: aCellOrNil [
+	"The pointer came over the battle cell aCellOrNil, or left the board: tell about the fighter there, if the side shown sees one."
+
+	self hideCard.
+	aCellOrNil ifNil: [ ^ self ].
+	board map shownEntities
+		detect: [ :each | (board map battleCellOf: each position) = aCellOrNil ]
+		ifFound: [ :each | self showCardOf: each name ]
+]
+
+{ #category : 'pointing' }
+SkBattleView >> pointAtFighter: aNameOrNil [
+	"The pointer came over the fighter named aNameOrNil in the turn order, or left it: it is as if it came over the fighter on the board. Of a fighter the side shown does not see, tell only who it is."
+
+	self hideCard.
+	board hoverCell:
+		(board map shownEntities detect: [ :each | each name = aNameOrNil ] ifFound: [ :each | each position ] ifNone: [ nil ]).
+	(aNameOrNil isNotNil and: [ card isNil ]) ifTrue: [ self showCardOf: aNameOrNil ]
+]
+
 { #category : 'panel' }
 SkBattleView >> pointsLines [
 	"The points of the teams, on a map with beacons."
 
 	board map hasBeacons ifFalse: [ ^ #(  ) ].
 	^ { board map pointsLine }
+]
+
+{ #category : 'actions' }
+SkBattleView >> press: aKeyEvent [
+	"The digits choose a spell, Escape puts it away, and Return ends the turn. A key held down counts once."
+
+	| key spells digit |
+	aKeyEvent isRepeated ifTrue: [ ^ self ].
+	self isWaitingForPerson ifFalse: [ ^ self ].
+	key := aKeyEvent key.
+	key = KeyboardKey escape ifTrue: [ ^ self chooseSpell: nil ].
+	({
+		 KeyboardKey enter.
+		 KeyboardKey keypadEnter } includes: key) ifTrue: [ ^ self endTurn ].
+	spells := battle currentFighter spells.
+	digit := self class digitOf: aKeyEvent.
+	(digit between: 1 and: spells size) ifTrue: [ self toggleSpell: (spells at: digit) name ]
 ]
 
 { #category : 'initialization' }
@@ -463,37 +595,59 @@ SkBattleView >> prologue: someLines [
 
 { #category : 'panel' }
 SkBattleView >> refreshButtons [
+	"A button for each spell, with the key that chooses it and its cost. One that costs more than the AP left is dimmer, but shows its range all the same."
 
+	| fighter |
+	fighter := battle currentFighter.
 	panel removeButtons.
-	panel addButton: 'Move' selected: self chosenSpell isNil do: [ self chooseSpell: nil ].
-	battle currentFighter spells do: [ :each |
-		panel addButton: each name selected: each name = self chosenSpell do: [ self chooseSpell: each name ] ].
+	fighter spells withIndexDo: [ :each :index |
+			| label action |
+			label := '{1} {2} ({3} AP)' format: {
+					         index.
+					         each name.
+					         each cost }.
+			action := [ self toggleSpell: each name ].
+			(each cost > fighter ap and: [ each name ~= self chosenSpell ])
+				ifTrue: [ panel addQuietButton: label do: action ]
+				ifFalse: [ panel addButton: label selected: each name = self chosenSpell do: action ] ].
 	panel addButton: 'End turn' selected: false do: [ self endTurn ]
 ]
 
 { #category : 'panel' }
 SkBattleView >> refreshPanel [
-	"Show the turn, what a click does, the chosen spell, and the last rejection. Sent once the board shows the selection and its tint."
+	"Show the turn, the spells, and what a click does. Sent once the board shows the selection and its tint."
 
-	| fighter lines |
+	| fighter |
 	fighter := battle currentFighter.
-	lines := OrderedCollection withAll: (self
-			          turnLinesOf: fighter name
-			          round: battle round
-			          ap: fighter ap
-			          mp: fighter mp).
-	lines add: self actionLine.
-	self chosenSpell ifNotNil: [ :name | lines add: (fighter spellNamed: name ifNone: [ name ]) printString ].
-	rejection ifNotNil: [ :reason | lines add: 'Rejected: ' , reason ].
-	panel showStatus: lines.
-	self refreshButtons
+	panel showStatus: (self
+			 turnLinesOf: fighter name
+			 round: battle round
+			 ap: fighter ap
+			 mp: fighter mp).
+	self refreshButtons.
+	panel showHints: self hintLines
+]
+
+{ #category : 'playing' }
+SkBattleView >> refreshTimeline [
+
+	timeline show: board map playing: playing
 ]
 
 { #category : 'playing' }
 SkBattleView >> removeEntity: anEntity [
 
 	board map removeEntityNamed: anEntity name.
-	board redrawKeepingSelection
+	board redrawKeepingSelection.
+	self refreshTimeline
+]
+
+{ #category : 'actions' }
+SkBattleView >> rightClickCell: aCellOrNil [
+	"A person clicked aCellOrNil with the other button: put the chosen spell away, or, with none chosen, walk there as any click does. It is nil outside the board."
+
+	self chosenSpell ifNotNil: [ ^ self chooseSpell: nil ].
+	aCellOrNil ifNotNil: [ self clickCell: aCellOrNil ]
 ]
 
 { #category : 'initialization' }
@@ -503,8 +657,14 @@ SkBattleView >> setBattle: aBattle [
 	battle := aBattle.
 	board := SkBoardElement new
 		         whenCellClickedDo: [ :cell | self clickCell: cell ];
+		         whenSecondaryClickDo: [ :cellOrNil | self rightClickCell: cellOrNil ];
+		         whenCellHoveredDo: [ :cellOrNil | self pointAtCell: cellOrNil ];
 		         yourself.
 	viewport := board newViewport.
+	timeline := SkTimeline new
+		            whenPointedDo: [ :aNameOrNil | self pointAtFighter: aNameOrNil ];
+		            whenClickedDo: [ :aName | self clickFighter: aName ];
+		            yourself.
 	panel := SkBattlePanel new.
 	self addChildren: {
 			self newBoardColumn.
@@ -537,6 +697,26 @@ SkBattleView >> showBeaconTaken: aBeaconTaken [
 	isBoardStale := true
 ]
 
+{ #category : 'pointing' }
+SkBattleView >> showCardOf: aName [
+	"Tell about the fighter named aName over a corner of the board. While it plays, it has the AP and MP it has left; else, those it starts its next turn with."
+
+	| fighter isPlayingNow |
+	fighter := battle fighterNamed: aName.
+	isPlayingNow := aName = playing.
+	self hideCard.
+	card := SkFighterCard
+		        of: fighter
+		        hp: ((board map showsFighterNamed: aName) ifTrue: [ board map hpOf: aName ])
+		        ap: (isPlayingNow
+				         ifTrue: [ fighter ap ]
+				         ifFalse: [ fighter maxAp ])
+		        mp: (isPlayingNow
+				         ifTrue: [ fighter mp ]
+				         ifFalse: [ fighter nextMp ]).
+	viewport addChild: card
+]
+
 { #category : 'playing' }
 SkBattleView >> showDamage: aDamaged [
 
@@ -563,7 +743,9 @@ SkBattleView >> showDeath: aDied [
 SkBattleView >> showEnd: aBattleEnded [
 
 	self markCurrent: nil.
-	panel showStatus: { aBattleEnded printString } , self pointsLines , (endNotes value: battle).
+	panel
+		showHints: #(  );
+		showStatus: { aBattleEnded printString } , self pointsLines , (endNotes value: battle).
 	self showEndOffers
 ]
 
@@ -599,7 +781,8 @@ SkBattleView >> showHealing: aHealed [
 SkBattleView >> showHp: aNumber of: aName [
 
 	board map showHp: aNumber of: aName.
-	board redrawKeepingSelection
+	board redrawKeepingSelection.
+	self refreshTimeline
 ]
 
 { #category : 'playing' }
@@ -718,16 +901,32 @@ SkBattleView >> start [
 
 { #category : 'playing' }
 SkBattleView >> startTurnOf: aFighter round: aNumber ap: anAp mp: anMp [
-	"Show the start of a turn: the fighter moves until the person chooses a spell. A rejection shown before belongs to the turn before."
+	"Show the start of a turn: a click walks until the person chooses a spell. A rejection shown before belongs to the turn before, and so do the buttons."
 
 	rejection := nil.
 	self markCurrent: aFighter name.
 	board map chooseSpell: nil.
-	panel showStatus: (self
-			 turnLinesOf: aFighter name
-			 round: aNumber
-			 ap: anAp
-			 mp: anMp)
+	panel
+		removeButtons;
+		showHints: #(  );
+		showStatus: (self
+				 turnLinesOf: aFighter name
+				 round: aNumber
+				 ap: anAp
+				 mp: anMp)
+]
+
+{ #category : 'accessing' }
+SkBattleView >> timeline [
+
+	^ timeline
+]
+
+{ #category : 'actions' }
+SkBattleView >> toggleSpell: aName [
+	"Choose the spell named aName, or put it away when it is the one chosen."
+
+	self chooseSpell: (self chosenSpell = aName ifFalse: [ aName ])
 ]
 
 { #category : 'panel' }

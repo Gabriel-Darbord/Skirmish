@@ -26,7 +26,8 @@ Class {
 		'points',
 		'viewer',
 		'seenCells',
-		'seenBattle'
+		'seenBattle',
+		'hps'
 	],
 	#category : 'Skirmish-View',
 	#package : 'Skirmish-View'
@@ -219,6 +220,14 @@ SkBoardMap >> entitiesInDrawOrder [
 	^ super entitiesInDrawOrder select: [ :each | self shows: each ]
 ]
 
+{ #category : 'accessing' }
+SkBoardMap >> entitiesInTurnOrder [
+	"My entities, seen or not, in the order their fighters play."
+
+	^ battle turnOrder flatCollect: [ :each |
+		  entities detect: [ :entity | entity name = each name ] ifFound: [ :entity | { entity } ] ifNone: [ #(  ) ] ]
+]
+
 { #category : 'initialization' }
 SkBoardMap >> entityFor: aFighter color: aColor [
 	"An entity drawn as the figure of the fighter's class, in its team's colour (see SkArt)."
@@ -244,6 +253,15 @@ SkBoardMap >> entityOccupying: aCell [
 	"Only the entities my viewer sees are drawn, and picked."
 
 	^ (super entityOccupying: aCell) ifNotNil: [ :entity | (self shows: entity) ifTrue: [ entity ] ]
+]
+
+{ #category : 'actions' }
+SkBoardMap >> forecastOf: anEntity at: aCell [
+	"What the chosen action of the fighter of anEntity at aCell, a cell of my grid, would do, as far as my viewer can tell."
+
+	| seen |
+	seen := self seenBattle.
+	^ SkForecast of: (seen foresee: (self actionOf: (seen fighterNamed: anEntity name) at: (self battleCellOf: aCell)))
 ]
 
 { #category : 'statuses' }
@@ -281,6 +299,21 @@ SkBoardMap >> hold: aCell by: aTeam [
 	"aTeam took the beacon on the battle cell aCell."
 
 	beaconHolders at: aCell put: aTeam
+]
+
+{ #category : 'badges' }
+SkBoardMap >> hpFractionOf: aName [
+	"The part of its HP the fighter named aName has left, or nil when my viewer does not see it."
+
+	(self showsFighterNamed: aName) ifFalse: [ ^ nil ].
+	^ (self hpOf: aName) / (battle fighterNamed: aName) maxHp
+]
+
+{ #category : 'badges' }
+SkBoardMap >> hpOf: aName [
+	"The HP I show for the fighter named aName: those the playback got to."
+
+	^ hps at: aName
 ]
 
 { #category : 'sight' }
@@ -368,6 +401,28 @@ SkBoardMap >> pointsOf: aTeam [
 	^ points at: aTeam
 ]
 
+{ #category : 'actions' }
+SkBoardMap >> rangeOf: anEntity [
+	"The cells of my grid within the range of the chosen spell of the fighter of anEntity, those where the battle refuses the cast included. None when moving."
+
+	| seen fighter |
+	chosenSpell ifNil: [ ^ #(  ) ].
+	seen := self seenBattle.
+	fighter := seen fighterNamed: anEntity name.
+	^ (seen cellsInRangeOf: (fighter spellNamed: chosenSpell ifNone: [ ^ #(  ) ]) from: fighter) collect: [ :each |
+		  self boardCellOf: each ]
+]
+
+{ #category : 'movement' }
+SkBoardMap >> reachOf: anEntity [
+	"The cells of my grid that the fighter of anEntity could walk to on its next turn, or now on its own (see SkBattle>>reachOf:). None while the playback has not brought it where it stands in the battle."
+
+	| fighter |
+	fighter := self seenBattle fighterNamed: anEntity name ifNone: [ ^ #(  ) ].
+	(self boardCellOf: fighter position) = anEntity position ifFalse: [ ^ #(  ) ].
+	^ (self seenBattle reachOf: fighter) collect: [ :each | self boardCellOf: each ]
+]
+
 { #category : 'adding' }
 SkBoardMap >> removeEntityNamed: aName [
 
@@ -405,7 +460,7 @@ SkBoardMap >> seenCells [
 
 { #category : 'initialization' }
 SkBoardMap >> setBattle: aBattle [
-	"Copy the terrain of aBattle with its grounds, its beacons and the points, and add an entity for each living fighter, in its team's colour, with the kinds of its statuses. No AI noted anything yet. I show all until a viewer is set."
+	"Copy the terrain of aBattle with its grounds, its beacons and the points, and add an entity for each living fighter, in its team's colour, with its HP and the kinds of its statuses. No AI noted anything yet. I show all until a viewer is set."
 
 	battle := aBattle.
 	self extent: aBattle terrain width @ aBattle terrain height.
@@ -417,18 +472,21 @@ SkBoardMap >> setBattle: aBattle [
 	points := Dictionary new.
 	aBattle teams do: [ :each | points at: each put: (aBattle pointsOf: each) ].
 	statuses := Dictionary new.
+	hps := Dictionary new.
 	notes := OrderedDictionary new.
 	teamColors := self class colorsOfTeams: aBattle teams.
 	teams := Dictionary new.
 	aBattle fighters do: [ :each | teams at: each name put: each team ].
 	aBattle livingFighters do: [ :each |
 			statuses at: each name put: (each statuses collect: [ :status | status kind ]).
+			hps at: each name put: each hp.
 			self addEntity: (self entityFor: each color: (teamColors at: each team)) ]
 ]
 
 { #category : 'badges' }
 SkBoardMap >> showHp: aNumber of: aName [
 
+	hps at: aName put: aNumber.
 	(self entityNamed: aName) badgeText: (self badgeOf: aName hp: aNumber)
 ]
 

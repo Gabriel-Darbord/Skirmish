@@ -204,19 +204,11 @@ SkReplayView >> mayPlayNextTurn [
 ]
 
 { #category : 'initialization' }
-SkReplayView >> newBoardColumn [
-	"The viewport of the board, with the replay's controls under it."
+SkReplayView >> newBoardBars [
+	"The replay's controls."
 
 	bar := TacReplayBar on: self.
-	^ BlElement new
-		  layout: BlLinearLayout vertical;
-		  constraintsDo: [ :c |
-				  c horizontal matchParent.
-				  c vertical matchParent ];
-		  addChildren: {
-				  viewport.
-				  bar };
-		  yourself
+	^ { bar }
 ]
 
 { #category : 'controls' }

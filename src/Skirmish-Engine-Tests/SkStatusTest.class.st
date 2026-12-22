@@ -273,6 +273,27 @@ SkStatusTest >> testStatusesPrintWhatTheyDo [
 ]
 
 { #category : 'tests' }
+SkStatusTest >> testTheMpOfTheNextTurnAreKnownBefore [
+	"Those a slowed, then a rooted fighter starts its turn with."
+
+	| battle bob |
+	battle := self
+		          annKnowing: {
+				          (self hex: 'Mire' giving: (SkStatus slow: 2 turns: 1)).
+				          (self hex: 'Root' giving: (SkStatus rootedFor: 1)) }
+		          bobAt: 3 @ 1.
+	bob := battle fighterNamed: 'Bob'.
+	self assert: bob nextMp equals: 3.
+	battle apply: (SkCast fighter: 'Ann' spell: 'Mire' at: 3 @ 1).
+	self assert: bob nextMp equals: 1.
+	self assert: bob mp equals: 3.
+	battle apply: (SkCast fighter: 'Ann' spell: 'Root' at: 3 @ 1).
+	self assert: bob nextMp equals: 0.
+	battle apply: (SkEndTurn fighter: 'Ann').
+	self assert: bob mp equals: 0
+]
+
+{ #category : 'tests' }
 SkStatusTest >> testWisdomAddsToShieldsAndRegenOnly [
 
 	self assert: (self ward withBonusDamage: 0 heal: 2 range: 0) status equals: (SkStatus shield: 7 turns: 2).

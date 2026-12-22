@@ -1,9 +1,9 @@
 "
-I draw a SkBoardMap. A click does not select or walk a unit, as it does in IsoMapElement: I tell my cell action which battle cell was clicked, the cell of the unit when a unit was, and the battle decides what the click does.
+I draw a SkBoardMap. A click does not select or walk a unit, as it does in IsoMapElement: I tell my cell action which battle cell was clicked, the cell of the unit when a unit was, and the battle decides what the click does. A right click goes to my secondary action, and each change of the cell under the pointer to my hover action.
 
-SkBattleView outlines a fighter with `showSelection:`, which also tints the cells where its map says the battle accepts the chosen action: a move, or a spell. Unlike IsoMapElement, I tint the fighter's own cell when a spell may be cast there. SkBattleView moves a fighter with `slide:to:then:`.
+SkBattleView outlines a fighter with `showSelection:`, which also tints the cells where its map says the battle accepts the chosen action: white for a move, blue for a spell, and pale blue where the spell reaches but cannot be cast. Unlike IsoMapElement, I tint the fighter's own cell when a spell may be cast there. SkBattleView moves a fighter with `slide:to:then:`.
 
-When the chosen spell has an area, hovering a tinted cell also tints in orange every cell its blast would hit. The map says which cells; `blastMarkers` holds their tints.
+Over a tinted cell, I show what a click there would do (`showAim`), as my map foresees it: the cells a walk goes through, the blast of a spell in orange, a ghost where each fighter moved would land, with an arrow, and over each fighter touched, the HP it loses or gains and what else happens to it. Over any other fighter, while no spell is chosen, I tint the cells it could walk to, in its team's colour. `aimMarkers` holds all this but the blast, which is in `blastMarkers`.
 
 Cells that a team must reach hold a diamond in its colour. Badges that would cover each other are lifted (`spreadBadges`).
 
@@ -16,7 +16,11 @@ Class {
 		'cellAction',
 		'blastMarkers',
 		'noteTags',
-		'glowMarkers'
+		'glowMarkers',
+		'rangeMarkers',
+		'aimMarkers',
+		'secondaryAction',
+		'hoverAction'
 	],
 	#category : 'Skirmish-View',
 	#package : 'Skirmish-View'
@@ -27,6 +31,13 @@ SkBoardElement class >> blastColor [
 	"The tint of the cells a blast would hit."
 
 	^ Color r: 1.0 g: 0.55 b: 0.15
+]
+
+{ #category : 'colors' }
+SkBoardElement class >> castColor [
+	"The cells where the chosen spell may be cast, and, paler, those it reaches where it may not."
+
+	^ Color r: 0.3 g: 0.6 b: 1.0
 ]
 
 { #category : 'colors' }
@@ -85,6 +96,22 @@ SkBoardElement class >> noteColor [
 	"The colour of what an AI notes on the board: no tint of the game's own uses it."
 
 	^ Color r: 1.0 g: 0.8 b: 0.25
+]
+
+{ #category : 'colors' }
+SkBoardElement class >> walkColor [
+	"The cells a walk would go through."
+
+	^ Color r: 0.3 g: 1.0 b: 0.6
+]
+
+{ #category : 'aiming' }
+SkBoardElement >> addAim: anElement at: anIndex [
+	"Add a marker of the hovered cell, which lets the pointer through to me."
+
+	anElement preventMeAndChildrenMouseEvents.
+	aimMarkers add: anElement.
+	self addChild: anElement at: anIndex
 ]
 
 { #category : 'building' }
@@ -164,6 +191,22 @@ SkBoardElement >> addGroundOf: aCell [
 	standing do: [ :each | self addPiece: each ]
 ]
 
+{ #category : 'accessing' }
+SkBoardElement >> aimMarkers [
+	"What I draw about the hovered cell, but for the blast: a walk's cells, arrows, ghosts, labels, or the cells a fighter could walk to."
+
+	^ aimMarkers
+]
+
+{ #category : 'aiming' }
+SkBoardElement >> anchorOf: anEntity after: aChange [
+	"The point over which to tell what happens to anEntity: at its feet where it stands, since the badges of others are often above its head; above the cell where it walks; or above the head of its ghost."
+
+	aChange trail ifEmpty: [ ^ (self middleOf: anEntity position) + (0 @ 14) ].
+	aChange isWalk ifTrue: [ ^ (self middleOf: (map boardCellOf: aChange trail last)) - (0 @ 10) ].
+	^ (self boundsOf: anEntity at: (map boardCellOf: aChange trail last)) topCenter
+]
+
 { #category : 'effects' }
 SkBoardElement >> animate: aBlock over: someSteps then: finishBlock [
 	"Evaluate aBlock with the time, from 0 to 1, over someSteps of my step, then finishBlock."
@@ -183,6 +226,15 @@ SkBoardElement >> blastMarkers [
 	^ blastMarkers
 ]
 
+{ #category : 'aiming' }
+SkBoardElement >> boundsOf: anEntity at: aCell [
+	"Where the figure of anEntity would be drawn on aCell."
+
+	^ self spriteBoundsOf: (anEntity copy
+			   position: aCell;
+			   yourself)
+]
+
 { #category : 'building' }
 SkBoardElement >> boundsOfBadge: aBadge [
 	"Where aBadge is, in my coordinates. A badge just added is not laid out yet: its constraints tell."
@@ -195,6 +247,14 @@ SkBoardElement >> cellAt: aPoint [
 	"The cell a person aims at with aPoint: the cell of the fighter drawn there, else the cell drawn there, as IsoMapElement answers it. IsoMapElement hovers what I answer, and I click it, so the hover and the blast it shows are where a click acts."
 
 	^ (self entityAt: aPoint) ifNil: [ super cellAt: aPoint ] ifNotNil: [ :entity | entity position ]
+]
+
+{ #category : 'aiming' }
+SkBoardElement >> clearAim [
+
+	self clearBlast.
+	aimMarkers do: [ :each | each removeFromParent ].
+	aimMarkers := OrderedCollection new
 ]
 
 { #category : 'private' }
@@ -215,7 +275,9 @@ SkBoardElement >> clearGlow [
 SkBoardElement >> clearReach [
 
 	super clearReach.
-	self clearBlast
+	rangeMarkers do: [ :each | each removeFromParent ].
+	rangeMarkers := OrderedCollection new.
+	self clearAim
 ]
 
 { #category : 'event handling' }
@@ -223,6 +285,13 @@ SkBoardElement >> clickAt: aPoint [
 	"Tell my cell action which battle cell is aimed at with aPoint (see cellAt:). Clicking outside the board does nothing."
 
 	(self cellAt: aPoint) ifNotNil: [ :cell | cellAction value: (map battleCellOf: cell) ]
+]
+
+{ #category : 'event handling' }
+SkBoardElement >> clicked: anEvent [
+
+	anEvent button = BlMouseButton secondary ifFalse: [ ^ self clickAt: anEvent localPosition ].
+	secondaryAction value: ((self cellAt: anEvent localPosition) ifNotNil: [ :cell | map battleCellOf: cell ])
 ]
 
 { #category : 'colors' }
@@ -309,36 +378,36 @@ SkBoardElement >> glowMarkers [
 
 { #category : 'selection' }
 SkBoardElement >> hoverCell: aCellOrNil [
-	"Also tint the blast of the chosen spell, when it may be cast at the hovered cell."
+	"Also show what a click there would do, or where the fighter there could walk (see showAim), and tell my hover action."
 
 	aCellOrNil = hoveredCell ifTrue: [ ^ self ].
 	super hoverCell: aCellOrNil.
-	self showBlast
+	self showAim.
+	hoverAction value: (aCellOrNil ifNotNil: [ :cell | map battleCellOf: cell ])
 ]
 
 { #category : 'private' }
 SkBoardElement >> indexAboveTintsOf: aCell [
-	"The index of my child right above the top face of aCell and the tints already on it: the hover, and the reach."
+	"The index of my child right above the top face of aCell and the tints already on it: the hover, the reach, and the range."
 
 	| index |
 	index := (self children indexOf: (topFaces at: aCell)) + 1.
-	[
-		index <= self childrenCount and: [
-			(self children at: index) in: [ :child | child == hoverMarker or: [ reachMarkers includes: child ] ] ] ] whileTrue: [
-		index := index + 1 ].
+	[ index <= self childrenCount and: [ self isTint: (self children at: index) ] ] whileTrue: [ index := index + 1 ].
 	^ index
 ]
 
 { #category : 'initialization' }
 SkBoardElement >> initialize [
-	"The second of two quick clicks comes as a double click only (see TacControl>>initialize): it is a click on a cell like any other."
+	"IsoMapElement takes any button for a click: I tell the right one apart. The second of two quick clicks comes as a double click only (see TacControl>>initialize): it is a click on a cell like any other."
 
 	super initialize.
 	cellAction := [ :cell |  ].
-	blastMarkers := OrderedCollection new.
-	noteTags := OrderedCollection new.
-	glowMarkers := OrderedCollection new.
-	self addEventHandlerOn: BlDoubleClickEvent do: [ :event | self clickAt: event localPosition ]
+	secondaryAction := [ :cellOrNil |  ].
+	hoverAction := [ :cellOrNil |  ].
+	self resetMarkers.
+	self removeEventHandlersSuchThat: [ :each | each eventsToHandle includes: BlClickEvent ].
+	self addEventHandlerOn: BlClickEvent do: [ :event | self clicked: event ].
+	self addEventHandlerOn: BlDoubleClickEvent do: [ :event | self clicked: event ]
 ]
 
 { #category : 'effects' }
@@ -355,12 +424,50 @@ SkBoardElement >> isDrawing: anEntity [
 	^ entityPieces includesKey: anEntity
 ]
 
+{ #category : 'testing' }
+SkBoardElement >> isTint: aChild [
+
+	^ aChild == hoverMarker or: [ (reachMarkers includes: aChild) or: [ rangeMarkers includes: aChild ] ]
+]
+
 { #category : 'accessing' }
 SkBoardElement >> map: aBoardMap [
 	"Also take the background of the map's biome."
 
 	self background: (SkBiomePalette of: aBoardMap biome) background.
 	super map: aBoardMap
+]
+
+{ #category : 'private' }
+SkBoardElement >> middleOf: aCell [
+	"The middle of the top face of aCell."
+
+	| corners |
+	corners := self topOfCell: aCell.
+	^ (corners at: 2) + (corners at: 4) / 2
+]
+
+{ #category : 'aiming' }
+SkBoardElement >> newArrowFrom: aCell to: anotherCell [
+	"An arrow over the ground from the middle of aCell to that of anotherCell."
+
+	| from to along across neck |
+	from := self middleOf: aCell.
+	to := self middleOf: anotherCell.
+	along := to - from / (from distanceTo: to).
+	across := along y negated @ along x.
+	neck := to - (along * 14).
+	^ (self polygonElement: {
+				   (from + (across * 3)).
+				   (neck + (across * 3)).
+				   (neck + (across * 9)).
+				   to.
+				   (neck - (across * 9)).
+				   (neck - (across * 3)).
+				   (from - (across * 3)) })
+		  background: Color white;
+		  border: (BlBorder paint: (Color black alpha: 0.7) width: 1);
+		  yourself
 ]
 
 { #category : 'private' }
@@ -408,6 +515,16 @@ SkBoardElement >> newFogOf: aCell [
 		  yourself
 ]
 
+{ #category : 'aiming' }
+SkBoardElement >> newGhostOf: anEntity at: aCell [
+	"The figure of anEntity, seen through, where it would be on aCell."
+
+	^ (anEntity sprite asElementOfHeight: anEntity height)
+		  position: (self boundsOf: anEntity at: aCell) origin;
+		  opacity: 0.65;
+		  yourself
+]
+
 { #category : 'private' }
 SkBoardElement >> newGoalOf: aCell for: aTeam [
 	"A diamond inside the top face of aCell, in the colour of the team that must reach it: a beacon is a ring."
@@ -419,6 +536,28 @@ SkBoardElement >> newGoalOf: aCell for: aTeam [
 	^ (self polygonElement: (corners collect: [ :each | each + (middle - each * 0.22) ]))
 		  background: (color alpha: 0.35);
 		  border: (BlBorder paint: color width: 3);
+		  yourself
+]
+
+{ #category : 'aiming' }
+SkBoardElement >> newLabel: aString color: aColor at: aPoint [
+	"aString in a dark pill whose bottom middle is a little above aPoint, inside me."
+
+	| extent |
+	extent := (TacText widthOf: aString) + 12 @ (TacText lineHeight + 4).
+	^ BlElement new
+		  geometry: (BlRoundedRectangleGeometry cornerRadius: 8);
+		  background: (Color
+				   r: 0.07
+				   g: 0.07
+				   b: 0.09
+				   alpha: 0.9);
+		  border: (BlBorder paint: aColor width: 1);
+		  extent: extent;
+		  position: (aPoint - (extent x / 2 @ (extent y + 2)) max: 0 @ 0);
+		  addChild: ((TacText label: aString color: aColor)
+				   position: 6 @ 2;
+				   yourself);
 		  yourself
 ]
 
@@ -456,6 +595,18 @@ SkBoardElement >> newNoteTagOf: aCell [
 		  yourself
 ]
 
+{ #category : 'aiming' }
+SkBoardElement >> newStepOf: aCell [
+	"What shows that a walk goes through aCell: a diamond a little smaller than it."
+
+	| middle |
+	middle := self middleOf: aCell.
+	^ (self polygonElement: ((self topOfCell: aCell) collect: [ :each | each + (middle - each * 0.18) ]))
+		  background: (self class walkColor alpha: 0.75);
+		  border: (BlBorder paint: (Color black alpha: 0.5) width: 1);
+		  yourself
+]
+
 { #category : 'showing' }
 SkBoardElement >> newViewport [
 	"A frame that shows me, which a person can zoom and pan. Each time it changes size, I fill most of it again."
@@ -487,10 +638,25 @@ SkBoardElement >> noteTextOf: aCell [
 	^ texts first , ' +' , (texts size - 1) printString
 ]
 
+{ #category : 'private' }
+SkBoardElement >> paint: aMarker color: aColor alpha: aNumber [
+
+	aMarker
+		background: (aColor alpha: aNumber);
+		border: (BlBorder paint: (aColor alpha: (aNumber * 2 min: 1)) width: 1)
+]
+
 { #category : 'building' }
 SkBoardElement >> palette [
 
 	^ SkBiomePalette of: map biome
+]
+
+{ #category : 'accessing' }
+SkBoardElement >> rangeMarkers [
+	"The tints of the cells the chosen spell reaches where it may not be cast."
+
+	^ rangeMarkers
 ]
 
 { #category : 'accessing' }
@@ -518,23 +684,49 @@ SkBoardElement >> rebuild [
 			self addChild: tag at: self childrenCount - badgeCount + 1 ]
 ]
 
+{ #category : 'initialization' }
+SkBoardElement >> resetMarkers [
+
+	blastMarkers := OrderedCollection new.
+	noteTags := OrderedCollection new.
+	glowMarkers := OrderedCollection new.
+	rangeMarkers := OrderedCollection new.
+	aimMarkers := OrderedCollection new
+]
+
 { #category : 'building' }
 SkBoardElement >> resetPicking [
 
 	super resetPicking.
-	blastMarkers := OrderedCollection new.
-	noteTags := OrderedCollection new.
-	glowMarkers := OrderedCollection new
+	self resetMarkers
+]
+
+{ #category : 'aiming' }
+SkBoardElement >> showAbove: anElement [
+	"Add a marker of the hovered cell above all I draw. My badges stay my last children, as IsoMapElement counts on it: the elevation alone lifts the marker over them."
+
+	anElement elevation: (BlRelativeElevation elevation: 10).
+	self addAim: anElement at: self childrenCount - badgeCount + 1
+]
+
+{ #category : 'aiming' }
+SkBoardElement >> showAim [
+	"Show what the hovered cell is about: over a tinted one, what a click there would do; over a fighter, while no spell is chosen, where it could walk."
+
+	self clearAim.
+	hoveredCell ifNil: [ ^ self ].
+	(selectedEntity isNotNil and: [ self reachableCells includes: hoveredCell ]) ifTrue: [
+			self showBlast.
+			^ (map forecastOf: selectedEntity at: hoveredCell) changes do: [ :each | self showChange: each ] ].
+	map chosenSpell ifNotNil: [ ^ self ].
+	(map entityOccupying: hoveredCell) ifNotNil: [ :entity | entity == selectedEntity ifFalse: [ self showWalksOf: entity ] ]
 ]
 
 { #category : 'private' }
 SkBoardElement >> showBlast [
-	"Tint the cells the chosen spell would hit if cast at the hovered cell, when it may be cast there, and the fighters standing on them, whose bodies hide their cells. A cell's tint sits above its top face and the tints already on it, so what stands in front still covers it; a fighter's sits above the map, as the selection outline does. A fighter the viewer of my map does not see gets none."
+	"Tint the cells the chosen spell would hit if cast at the hovered cell, and the fighters standing on them, whose bodies hide their cells. A cell's tint sits above its top face and the tints already on it, so what stands in front still covers it; a fighter's sits above the map, as the selection outline does. A fighter the viewer of my map does not see gets none."
 
 	| cells |
-	self clearBlast.
-	(hoveredCell isNil or: [ selectedEntity isNil ]) ifTrue: [ ^ self ].
-	(self reachableCells includes: hoveredCell) ifFalse: [ ^ self ].
 	cells := map blastOf: selectedEntity at: hoveredCell.
 	blastMarkers := cells
 		                collect: [ :cell |
@@ -550,11 +742,39 @@ SkBoardElement >> showBlast [
 				 marker ])
 ]
 
+{ #category : 'aiming' }
+SkBoardElement >> showChange: aChange [
+	"Show what an action would do to a fighter: where it goes, and over the place where it ends, what happens to it."
+
+	| entity trail |
+	entity := map entityNamed: aChange name.
+	trail := aChange trail collect: [ :each | map boardCellOf: each ].
+	aChange isWalk ifTrue: [
+		trail allButFirst do: [ :cell | self addAim: (self newStepOf: cell) at: (self indexAboveTintsOf: cell) ] ].
+	aChange isShift ifTrue: [
+			self showAbove: (self newArrowFrom: trail first to: trail last).
+			self showAbove: (self newGhostOf: entity at: trail last) ].
+	aChange text ifNotEmpty: [ :text |
+		self showAbove: (self newLabel: text color: aChange color at: (self anchorOf: entity after: aChange)) ]
+]
+
 { #category : 'movement' }
 SkBoardElement >> showReachOf: anEntity [
+	"Also paint the tints blue when they are those of a spell, and tint paler the cells it reaches where it may not be cast."
 
 	super showReachOf: anEntity.
-	self showBlast
+	map chosenSpell ifNotNil: [
+			reachMarkers do: [ :each | self paint: each color: self class castColor alpha: 0.45 ].
+			((map rangeOf: anEntity) copyWithoutAll: self reachableCells) do: [ :cell |
+				rangeMarkers add: (self tint: cell color: self class castColor alpha: 0.12) ] ].
+	self showAim
+]
+
+{ #category : 'aiming' }
+SkBoardElement >> showWalksOf: anEntity [
+	"Tint the cells anEntity could walk to on its next turn, in its team's colour."
+
+	(map reachOf: anEntity) do: [ :cell | aimMarkers add: (self tint: cell color: anEntity color alpha: 0.4) ]
 ]
 
 { #category : 'building' }
@@ -590,6 +810,17 @@ SkBoardElement >> stepDuration [
 	^ stepDuration
 ]
 
+{ #category : 'private' }
+SkBoardElement >> tint: aCell color: aColor alpha: aNumber [
+	"Tint the top face of aCell, above the tints already on it, under what stands in front of it."
+
+	| marker |
+	marker := self polygonElement: (self topOfCell: aCell).
+	self paint: marker color: aColor alpha: aNumber.
+	self addChild: marker at: (self indexAboveTintsOf: aCell).
+	^ marker
+]
+
 { #category : 'building' }
 SkBoardElement >> uprightPieceOf: anArt at: aCell [
 	"anArt standing on the middle of aCell, as high as a fighter."
@@ -608,4 +839,18 @@ SkBoardElement >> whenCellClickedDo: aBlock [
 	"Evaluate aBlock with the battle cell clicked, each time one is."
 
 	cellAction := aBlock
+]
+
+{ #category : 'event handling' }
+SkBoardElement >> whenCellHoveredDo: aBlock [
+	"Evaluate aBlock each time the pointer comes to another cell, with the battle cell, or nil outside the board. Drawn anew, I evaluate it again."
+
+	hoverAction := aBlock
+]
+
+{ #category : 'event handling' }
+SkBoardElement >> whenSecondaryClickDo: aBlock [
+	"Evaluate aBlock at each right click, with the battle cell clicked, or nil outside the board."
+
+	secondaryAction := aBlock
 ]

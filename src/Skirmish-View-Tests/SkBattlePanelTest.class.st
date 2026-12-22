@@ -47,6 +47,20 @@ SkBattlePanelTest >> testButtonsTooWideForALineWrap [
 ]
 
 { #category : 'tests' }
+SkBattlePanelTest >> testDimmedButtonsAreClearAgainWhenNewOnesCome [
+
+	| panel bar |
+	panel := SkBattlePanel new.
+	panel addButton: 'One' selected: false do: [ ].
+	bar := panel buttons first parent.
+	panel dimButtons.
+	self assert: bar opacity < 1.
+	self assert: panel buttonNames asArray equals: #( 'One' ).
+	panel removeButtons.
+	self assert: bar opacity equals: 1
+]
+
+{ #category : 'tests' }
 SkBattlePanelTest >> testEveryLineIsAsHighAsItsFont [
 	"Lines are measured by their font, not their glyphs: a line of small letters is as high as any, and its text sits on the same baseline."
 
@@ -126,6 +140,23 @@ SkBattlePanelTest >> testShowStatusReplacesTheLines [
 	panel showStatus: #( 'one' 'two' ).
 	panel showStatus: #( 'three' ).
 	self assert: panel statusLines asArray equals: #( 'three' )
+]
+
+{ #category : 'tests' }
+SkBattlePanelTest >> testTheHintsAreUnderTheButtonsWhichKeepTheirPlaces [
+
+	| panel place |
+	panel := SkBattlePanel new.
+	panel
+		showStatus: #( 'one' );
+		addButton: 'Two' selected: false do: [ ].
+	space root addChild: panel.
+	space settle.
+	place := panel buttons first boundsInSpace.
+	panel showHints: #( 'three' 'four' ).
+	space settle.
+	self assert: panel hintLines asArray equals: #( 'three' 'four' ).
+	self assert: panel buttons first boundsInSpace equals: place
 ]
 
 { #category : 'tests' }

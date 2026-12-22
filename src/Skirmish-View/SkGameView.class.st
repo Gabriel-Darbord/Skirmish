@@ -512,6 +512,15 @@ SkGameView >> newTournamentSectionOf: teams maps: maps [
 				   (self newNote: ('{1} teams, every one against every other on each map, on both sides' format: { fighting size })) }) }
 ]
 
+{ #category : 'building' }
+SkGameView >> newViewOf: aScenario summary: aString [
+	"What aScenario, a challenge or a mission, asks for, and who fights. aString says how far the player got."
+
+	^ (SkScenarioView on: aScenario ais: (self aisOf: aScenario) summary: aString)
+		  whenBrowsingDo: [ :aClass | browseAction value: aClass ];
+		  yourself
+]
+
 { #category : 'story' }
 SkGameView >> offersAfter: aMission [
 	"What the end of aMission offers, besides playing it again: its own screen, and the next one, if any."
@@ -785,6 +794,16 @@ SkGameView >> runTournamentOf: aTournament [
 ]
 
 { #category : 'showing' }
+SkGameView >> show: aScenarioView of: aScenario bar: someButtons [
+
+	self
+		showScreen: {
+				(self newTitle: aScenario name).
+				aScenarioView }
+		bar: someButtons
+]
+
+{ #category : 'showing' }
 SkGameView >> show: aBattleView titled: aString offering: someOffers [
 	"Show aBattleView under a bar with a Menu button, aString and a Pop out button, instead of what I show, and start it. Once its fight is over, it offers each of someOffers, as name -> block."
 
@@ -841,15 +860,17 @@ SkGameView >> showMenu [
 
 { #category : 'story' }
 SkGameView >> showMission: aMission [
-	"Show aMission before it starts. The bar offers to play it by hand, or with the AIs chosen."
+	"Show aMission before it starts, to play by hand, or to give to the AIs chosen."
 
 	self
-		showScenario: aMission
-		bar: {
-				(TacButton label: 'Story' do: [ self showStory ]).
-				(TacButton label: 'Play' do: [ self playMission: aMission ]).
-				(TacButton label: 'Send the AIs' do: [ self run: aMission offering: (self offersAfter: aMission) ]) }
-		summary: (self progressInMission: aMission)
+		show: ((self newViewOf: aMission summary: (self progressInMission: aMission))
+				 offerPlay: [ self playMission: aMission ];
+				 offerAIs: 'Or have AIs play your side in your place:'
+				 named: 'Send the AIs'
+				 do: [ self run: aMission offering: (self offersAfter: aMission) ];
+				 yourself)
+		of: aMission
+		bar: { (TacButton label: 'Story' do: [ self showStory ]) }
 ]
 
 { #category : 'puzzles' }
@@ -938,19 +959,6 @@ SkGameView >> showReportOfFight: aResult [
 	"The report of a fight watched, whose bar leads back to the fight."
 
 	self showReport: (SkMatchReport on: aResult) backTo: 'Fight' -> [ self watchReplayOf: aResult ]
-]
-
-{ #category : 'showing' }
-SkGameView >> showScenario: aScenario bar: someButtons summary: aString [
-	"What aScenario, a challenge or a mission, asks for, and the AI of each fighter of the player (see SkScenarioView)."
-
-	self
-		showScreen: {
-				(self newTitle: aScenario name).
-				((SkScenarioView on: aScenario ais: (self aisOf: aScenario) summary: aString)
-					 whenBrowsingDo: [ :aClass | browseAction value: aClass ];
-					 yourself) }
-		bar: someButtons
 ]
 
 { #category : 'showing' }
@@ -1073,12 +1081,16 @@ SkGameView >> tryAIOnPuzzles [
 
 { #category : 'actions' }
 SkGameView >> tryChallenge: aChallenge [
-	"Show aChallenge before it starts. The bar offers to run it with the AIs chosen."
+	"Show aChallenge before it starts, to run with the AIs chosen."
 
 	self
-		showScenario: aChallenge
-		bar: { (TacButton label: 'Run' do: [ self run: aChallenge ]) }
-		summary: (self progressIn: aChallenge)
+		show: ((self newViewOf: aChallenge summary: (self progressIn: aChallenge))
+				 offerAIs: 'Choose the AI of each fighter of your side. Those against you have their own.'
+				 named: 'Run'
+				 do: [ self run: aChallenge ];
+				 yourself)
+		of: aChallenge
+		bar: #(  )
 ]
 
 { #category : 'actions' }

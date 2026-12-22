@@ -84,9 +84,9 @@ SkGameViewTest >> testAChallengeShowsThePlayersFightersAndTheirAIs [
 	| game |
 	game := SkGameView new.
 	self press: 'Try' in: (self menuRowOf: game named: 'Healer''s duty').
-	self assertCollection: (self labelsIn: game) includesAll: #( 'Ann (red)' 'Eve (red)' ).
-	self deny: ((self labelsIn: game) includes: 'Cid (blue)').
-	#( 'Ann (red)' 'Eve (red)' ) with: #( 'SkBruteAI' 'SkIdleAI' ) do: [ :fighter :ai |
+	self assertCollection: (self labelsIn: game) includesAll: #( 'Ann' 'Eve' ).
+	self assert: (self chosenIn: game) size equals: 2.
+	#( 'Ann' 'Eve' ) with: #( 'SkBruteAI' 'SkIdleAI' ) do: [ :fighter :ai |
 			self assert: (self chosenIn: (self menuRowOf: game named: fighter)) equals: { ai }.
 			self assert: (self labelsOfButtonsIn: (self menuRowOf: game named: fighter)) equals: #( 'Browse' ) ]
 ]
@@ -272,11 +272,11 @@ SkGameViewTest >> testAnAIChosenForAFighterLastsUntilTheGameCloses [
 	| game |
 	game := SkGameView new.
 	self press: 'Try' in: (self menuRowOf: game named: 'First orders').
-	self choose: 'SkBruteAI' at: 1 in: (self menuRowOf: game named: 'Ann (red)').
+	self choose: 'SkBruteAI' at: 1 in: (self menuRowOf: game named: 'Ann').
 	self assert: (game aisOf: (SkChallenge named: 'First orders')) equals: { ('Ann' -> SkBruteAI) } asDictionary.
 	self press: 'Menu' in: game.
 	self press: 'Try' in: (self menuRowOf: game named: 'First orders').
-	self assert: (self chosenIn: (self menuRowOf: game named: 'Ann (red)')) equals: #( 'SkBruteAI' )
+	self assert: (self chosenIn: (self menuRowOf: game named: 'Ann')) equals: #( 'SkBruteAI' )
 ]
 
 { #category : 'tests - challenges' }

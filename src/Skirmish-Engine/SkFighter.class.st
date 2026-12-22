@@ -259,6 +259,14 @@ SkFighter >> name [
 	^ name
 ]
 
+{ #category : 'accessing' }
+SkFighter >> nextMp [
+	"The MP I get as my next turn starts: as many as haste, slow and rooted allow."
+
+	(self has: #rooted) ifTrue: [ ^ 0 ].
+	^ maxMp + (self amountOf: #haste) - (self amountOf: #slow) max: 0
+]
+
 { #category : 'battle' }
 SkFighter >> placeAt: aCell [
 	"A spell moved me: no MP spent, and I still face the same way."
@@ -303,12 +311,10 @@ SkFighter >> printOn: aStream [
 
 { #category : 'battle' }
 SkFighter >> refill [
-	"Get all my AP back, and my MP as haste, slow and rooted allow."
+	"Get all my AP back, and my MP as my statuses allow."
 
 	ap := maxAp.
-	mp := (self has: #rooted)
-		      ifTrue: [ 0 ]
-		      ifFalse: [ maxMp + (self amountOf: #haste) - (self amountOf: #slow) max: 0 ]
+	mp := self nextMp
 ]
 
 { #category : 'initialization' }

@@ -380,6 +380,17 @@ SkBattle >> cellsHitBy: aSpell at: aCell [
 	^ cells asArray
 ]
 
+{ #category : 'spells' }
+SkBattle >> cellsInRangeOf: aSpell from: aFighter [
+	"The cells of the map within the range of aSpell, cast by aFighter from where it stands, in reading order. The battle may refuse a cast at some of them: out of sight, or where nobody can land."
+
+	| cells |
+	cells := OrderedCollection new.
+	terrain cellsDo: [ :each |
+		(aSpell reachesDistance: (terrain distanceFrom: aFighter position to: each)) ifTrue: [ cells add: each ] ].
+	^ cells asArray
+]
+
 { #category : 'sight' }
 SkBattle >> cellsSeenBy: aTeam [
 	"The cells aTeam sees: all of them without fog. In fog, those within the terrain's sight of one of its living fighters whose line from it is clear of higher cells and of grounds that block sight. Fighters do not block it."
@@ -1135,6 +1146,17 @@ SkBattle >> printOn: aStream [
 		nextPutAll: ', ';
 		nextPutAll: self currentFighter name;
 		nextPutAll: '''s turn)'
+]
+
+{ #category : 'paths' }
+SkBattle >> reachOf: aFighter [
+	"The cells aFighter could walk to if all others stay where they are: with the MP it has left on its own turn, else with those of its next turn."
+
+	^ self
+		  cellsWithin: (aFighter == self currentFighter
+				   ifTrue: [ aFighter mp ]
+				   ifFalse: [ aFighter nextMp ])
+		  stepsOf: aFighter position
 ]
 
 { #category : 'private' }

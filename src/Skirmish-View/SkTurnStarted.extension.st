@@ -1,6 +1,12 @@
 Extension { #name : 'SkTurnStarted' }
 
 { #category : '*Skirmish-View' }
+SkTurnStarted >> forecastOn: aForecast [
+
+	aForecast endTurn
+]
+
+{ #category : '*Skirmish-View' }
 SkTurnStarted >> playOn: aBattleView [
 
 	aBattleView showTurnStart: self

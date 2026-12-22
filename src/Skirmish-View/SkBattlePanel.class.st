@@ -1,5 +1,5 @@
 "
-I am the side panel of a SkBattleView: a few lines of status, a bar of buttons, and the log, of which I show the last lines that fit.
+I am the side panel of a SkBattleView: a few lines of status, a bar of buttons, a few lines of hints on what the buttons and the clicks do now, and the log, of which I show the last lines that fit. The hints come and go with what the person chooses: they are under the buttons, which stay where they are.
 
 I only show what I am told. SkBattleView decides what the lines and buttons say and what the buttons do.
 
@@ -13,7 +13,8 @@ Class {
 		'buttonBar',
 		'logColumn',
 		'logLines',
-		'logLabels'
+		'logLabels',
+		'hintColumn'
 	],
 	#category : 'Skirmish-View',
 	#package : 'Skirmish-View'
@@ -124,13 +125,7 @@ SkBattlePanel class >> wrap: aString [
 { #category : 'showing' }
 SkBattlePanel >> addButton: aString selected: aBoolean do: aBlock [
 
-	buttonBar addChild: ((TacButton label: aString selected: aBoolean do: aBlock)
-			 margin: (BlInsets
-					  top: 0
-					  right: 6
-					  bottom: 6
-					  left: 0);
-			 yourself)
+	self putButton: (TacButton label: aString selected: aBoolean do: aBlock)
 ]
 
 { #category : 'showing' }
@@ -145,6 +140,13 @@ SkBattlePanel >> addLogNote: aString [
 	"Keep aString in the log, and show it dimmer than the lines around it."
 
 	self addToLog: aString color: self class noteColor
+]
+
+{ #category : 'showing' }
+SkBattlePanel >> addQuietButton: aString do: aBlock [
+	"A button dimmer than the others: what it stands for cannot be done now."
+
+	self putButton: (TacButton quietLabel: aString do: aBlock)
 ]
 
 { #category : 'private' }
@@ -170,6 +172,19 @@ SkBattlePanel >> buttons [
 	^ buttonBar children
 ]
 
+{ #category : 'showing' }
+SkBattlePanel >> dimButtons [
+	"Show that the buttons do nothing for now. They keep their places, and I show them clear again as they are next added."
+
+	buttonBar opacity: 0.4
+]
+
+{ #category : 'accessing' }
+SkBattlePanel >> hintLines [
+
+	^ hintColumn children collect: [ :each | each text asString ]
+]
+
 { #category : 'initialization' }
 SkBattlePanel >> initialize [
 	"The buttons wrap onto another line when they are too many or too wide for one. A flow layout has no spacing: each button has a margin."
@@ -184,6 +199,7 @@ SkBattlePanel >> initialize [
 				             c horizontal matchParent.
 				             c vertical fitContent ];
 		             yourself.
+	hintColumn := self newColumn.
 	logColumn := self newColumn.
 	logColumn
 		clipChildren: true;
@@ -199,6 +215,7 @@ SkBattlePanel >> initialize [
 		addChildren: {
 				statusColumn.
 				buttonBar.
+				hintColumn.
 				logColumn }
 ]
 
@@ -241,6 +258,18 @@ SkBattlePanel >> newLabel: aString [
 	^ self class newLabel: aString
 ]
 
+{ #category : 'private' }
+SkBattlePanel >> putButton: aButton [
+
+	buttonBar addChild: (aButton
+			 margin: (BlInsets
+					  top: 0
+					  right: 6
+					  bottom: 6
+					  left: 0);
+			 yourself)
+]
+
 { #category : 'showing' }
 SkBattlePanel >> refreshLog [
 	"Show the last lines of the log that fit, after the log column changed size."
@@ -252,7 +281,16 @@ SkBattlePanel >> refreshLog [
 { #category : 'showing' }
 SkBattlePanel >> removeButtons [
 
-	buttonBar removeChildren
+	buttonBar removeChildren.
+	buttonBar opacity: 1
+]
+
+{ #category : 'showing' }
+SkBattlePanel >> showHints: aCollectionOfStrings [
+	"Show under the buttons what the buttons and the clicks do now."
+
+	hintColumn removeChildren.
+	hintColumn addChildren: (aCollectionOfStrings flatCollect: [ :each | self class newLabelsFor: each color: Color white ])
 ]
 
 { #category : 'showing' }

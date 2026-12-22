@@ -1,6 +1,12 @@
 Extension { #name : 'SkMoved' }
 
 { #category : '*Skirmish-View' }
+SkMoved >> forecastOn: aForecast [
+
+	(aForecast changeOf: fighter) move: self isWalk: true
+]
+
+{ #category : '*Skirmish-View' }
 SkMoved >> isShownOn: aBoardMap [
 	"Seen when my fighter is seen where it stands, or where it steps."
 

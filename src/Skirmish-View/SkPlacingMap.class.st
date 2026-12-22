@@ -27,6 +27,13 @@ SkPlacingMap >> accepts: anEntity at: aCell [
 	^ false
 ]
 
+{ #category : 'actions' }
+SkPlacingMap >> forecastOf: anEntity at: aCell [
+	"Nothing happens to a fighter put on another start cell."
+
+	^ SkForecast of: #(  )
+]
+
 { #category : 'movement' }
 SkPlacingMap >> pathsFor: anEntity [
 	"Every cell of the zone, each with its way from the fighter: nobody walks, so it is only the two cells."
@@ -37,6 +44,13 @@ SkPlacingMap >> pathsFor: anEntity [
 				   cell -> {
 					   anEntity position.
 					   cell } ])
+]
+
+{ #category : 'movement' }
+SkPlacingMap >> reachOf: anEntity [
+	"Nobody walks yet."
+
+	^ #(  )
 ]
 
 { #category : 'initialization' }

@@ -623,6 +623,29 @@ SkCastTest >> testTheCasterInItsOwnBlastIsHit [
 ]
 
 { #category : 'tests' }
+SkCastTest >> testTheCellsInRangeCountThoseOutOfSight [
+	"Bolt reaches 2 cells. The wall at 2@1 hides 3@1, where the battle refuses the cast, though it is in range."
+
+	| ann bolt battle |
+	bolt := SkSpell
+		        named: 'Bolt'
+		        cost: 1
+		        range: 2
+		        to: 2
+		        damage: 3.
+	ann := (self fighter: 'Ann' team: #red at: 1 @ 1)
+		       addSpell: bolt;
+		       yourself.
+	battle := self battleOn: #( '0900' '0000' ) with: {
+			          ann.
+			          (self fighter: 'Bob' team: #blue at: 4 @ 2) }.
+	self assert: (battle cellsInRangeOf: bolt from: ann) equals: {
+			(3 @ 1).
+			(2 @ 2) }.
+	self deny: (battle isLegal: (SkCast fighter: 'Ann' spell: 'Bolt' at: 3 @ 1))
+]
+
+{ #category : 'tests' }
 SkCastTest >> testTheLastOfATeamKillingItselfLosesTheBattle [
 
 	| battle events |

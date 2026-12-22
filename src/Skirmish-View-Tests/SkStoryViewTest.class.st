@@ -53,7 +53,9 @@ SkStoryViewTest >> testAMissionShowsItsTextItsGoalsAndTheCompany [
 	| game |
 	game := SkGameView new.
 	game showMission: SkMission theFord.
-	self assertCollection: (self labelsIn: game) includesAll: #( 'The ford' 'Odo (red)' 'Wyn (red)' ).
+	self
+		assertCollection: (self labelsIn: game)
+		includesAll: #( 'The ford' 'Your side' 'Odo' 'Wyn' 'Against you' 'Grim' 'Hob' 'Rusk' ).
 	self assert: ((self labelsIn: game) anySatisfy: [ :each | each beginsWith: 'Goals: ' ]).
 	self deny: ((self labelsIn: game) anySatisfy: [ :each | each beginsWith: 'Orders: ' ]).
 	self assertCollection: (self labelsOfButtonsIn: game) includesAll: #( 'Menu' 'Story' 'Play' 'Send the AIs' 'Browse' ).
@@ -157,6 +159,22 @@ SkStoryViewTest >> testAnAITriesEveryPuzzle [
 	self choose: 'SkBruteAI' at: 1 in: game.
 	self deny: ((self labelsIn: game) includes: verdict).
 	self assert: (self chosenIn: game) equals: #( 'SkBruteAI' )
+]
+
+{ #category : 'tests' }
+SkStoryViewTest >> testOnlyThePlayersSideHasAIsToChoose [
+	"A list for each of the two of the company, none for the three against them, and the lists come after Play, under the words that say what they are for."
+
+	| game labels |
+	game := SkGameView new.
+	game showMission: SkMission theFord.
+	self assert: (self chosenIn: game) size equals: 2.
+	#( 'Odo' 'Wyn' ) do: [ :each | self assert: (self chosenIn: (self rowOf: game named: each)) size equals: 1 ].
+	self assert: ((self labelsIn: game) includes: 'Or have AIs play your side in your place:').
+	self assert: ((self labelsIn: game) includes: 'You move your side yourself. Those against you have their own AIs.').
+	labels := (self rowOf: game named: 'Odo') parent children collect: [ :each | each class ].
+	self assert: labels first equals: BlTextElement.
+	self assert: labels last equals: TacButton
 ]
 
 { #category : 'tests' }

@@ -1,6 +1,12 @@
 Extension { #name : 'SkTurnEnded' }
 
 { #category : '*Skirmish-View' }
+SkTurnEnded >> forecastOn: aForecast [
+
+	aForecast endTurn
+]
+
+{ #category : '*Skirmish-View' }
 SkTurnEnded >> isKnownBy: aTeam [
 
 	^ true

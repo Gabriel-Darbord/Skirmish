@@ -1,6 +1,12 @@
 Extension { #name : 'SkDied' }
 
 { #category : '*Skirmish-View' }
+SkDied >> forecastOn: aForecast [
+
+	(aForecast changeOf: fighter) die
+]
+
+{ #category : '*Skirmish-View' }
 SkDied >> isKnownBy: aTeam [
 
 	^ true
