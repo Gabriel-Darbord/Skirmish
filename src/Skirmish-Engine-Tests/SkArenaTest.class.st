@@ -211,6 +211,22 @@ SkArenaTest class >> uncheckableTeam [
 			  (SkCharacter named: 'Mira' kit: SkKit cleric ai: SkHealerAI) }
 ]
 
+{ #category : 'helpers' }
+SkArenaTest >> cellsWalkedFrom: aCell on: aTerrain [
+	"Every cell one can walk to from aCell, however long it takes."
+
+	| reached frontier |
+	reached := Set with: aCell.
+	frontier := OrderedCollection with: aCell.
+	[ frontier isEmpty ] whileFalse: [
+			| cell |
+			cell := frontier removeFirst.
+			(aTerrain neighboursOf: cell)
+				select: [ :each | (aTerrain canStepFrom: cell to: each) and: [ (reached includes: each) not ] ]
+				thenDo: [ :each | frontier add: (reached add: each) ] ].
+	^ reached
+]
+
 { #category : 'building' }
 SkArenaTest >> teamNamed: aName characters: someCharacters [
 
@@ -380,9 +396,9 @@ SkArenaTest >> testAResultSaysWhoWon [
 
 	| result |
 	result := (SkMatch red: SkTeam ironWall blue: SkTeam arcane on: SkArenaMap field) play.
-	self assert: result printString equals: 'Iron wall vs Arcane on Field: Iron wall wins in round 5'.
-	self assert: (result outcomeFor: result match red) equals: #won.
-	self assert: (result outcomeFor: result match blue) equals: #lost
+	self assert: result printString equals: 'Iron wall vs Arcane on Field: Arcane wins in round 6'.
+	self assert: (result outcomeFor: result match red) equals: #lost.
+	self assert: (result outcomeFor: result match blue) equals: #won
 ]
 
 { #category : 'tests - matches' }
@@ -555,6 +571,7 @@ SkArenaTest >> testMapsAreFoundByTheirPragma [
 			('Glade' -> #meadow).
 			('Gorge' -> #ruins).
 			('Mire' -> #marsh).
+			('Ridge' -> #ruins).
 			('Temple' -> #ruins).
 			('Terrace' -> #meadow) }
 ]
@@ -570,6 +587,23 @@ SkArenaTest >> testMapsOfTheSameNameCannotBeFoughtOn [
 	self assert: (maps collect: [ :each | each name ]) equals: #( 'Field' 'Field' 'Ford' ).
 	self assert: (maps collect: [ :each | each canBeFoughtOn ]) equals: #( false false true ).
 	self assert: maps first problems equals: #( 'Two maps are named Field' )
+]
+
+{ #category : 'tests' }
+SkArenaTest >> testNoWalkerIsShutInOnTheGamesMaps [
+	"One can walk from any start cell to all cells but the ledges for leapers. Nobody is pushed onto one of those: each is 2 levels or more above the cells around it. Whoever falls or is pushed can thus walk away."
+
+	SkArenaMap all do: [ :map |
+			| terrain reached |
+			terrain := map terrain.
+			reached := self cellsWalkedFrom: (map startsOf: #red) first on: terrain.
+			(map startsOf: #red) , (map startsOf: #blue) , map beacons do: [ :each |
+				self assert: (reached includes: each) description: map name ].
+			terrain cellsDo: [ :cell |
+					((terrain isWalkable: cell) and: [ (reached includes: cell) not ]) ifTrue: [
+							(terrain neighboursOf: cell)
+								select: [ :each | reached includes: each ]
+								thenDo: [ :each | self assert: (terrain climbFrom: each to: cell) >= 2 description: map name ] ] ] ]
 ]
 
 { #category : 'tests - tournaments' }
@@ -637,6 +671,20 @@ SkArenaTest >> testTheGamesMapsAreMirrored [
 SkArenaTest >> testTheGamesMapsCanBeFoughtOn [
 
 	SkArenaMap all do: [ :each | self assert: each canBeFoughtOn description: each name ]
+]
+
+{ #category : 'tests' }
+SkArenaTest >> testTheGamesMapsHaveCliffs [
+	"Mire is flat: its pools and its bog do the work."
+
+	SkArenaMap all reject: [ :map | map name = 'Mire' ] thenDo: [ :map |
+			| terrain cliffs |
+			terrain := map terrain.
+			cliffs := 0.
+			terrain cellsDo: [ :cell |
+					cliffs := cliffs + ((terrain neighboursOf: cell) count: [ :each |
+						           (terrain isWalkable: cell) and: [ (terrain isWalkable: each) and: [ (terrain climbFrom: cell to: each) >= 2 ] ] ]) ].
+			self assert: cliffs > 0 description: map name ]
 ]
 
 { #category : 'tests - teams' }

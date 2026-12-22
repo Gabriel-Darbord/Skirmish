@@ -466,6 +466,78 @@ SkPuzzle class >> setTheTable [
 ]
 
 { #category : 'puzzles' }
+SkPuzzle class >> theLedge [
+
+	<puzzle: 13>
+	^ (self
+		   named: 'The ledge'
+		   rows: #( '00000000' '00040000' '00240000' '00000000' '00000000' )
+		   grounds: #( '........' '...p....' '.p......' '...p....' '........' )
+		   biome: #ruins
+		   fighters: [
+				   {
+					   (self
+						    player: 'Isla'
+						    kit: SkKit mage
+						    spells: #( 'Bolt' 'Gust' 'Blink' )
+						    initiative: 2
+						    at: 6 @ 5).
+					   (self
+						    player: 'Odo'
+						    kit: SkKit warrior
+						    spells: #( 'Strike' 'Crush' 'Shove' )
+						    initiative: 1
+						    at: 7 @ 2).
+					   (self
+						    enemy: 'Rusk'
+						    kit: SkKit guardian
+						    hp: 17
+						    at: 4 @ 3
+						    facing: #east) } ])
+		  briefing: 'Nobody walks up a cliff, but Blink climbs two levels.';
+		  solution: {
+				  (SkMove fighter: 'Isla' to: 3 @ 5).
+				  (SkCast fighter: 'Isla' spell: 'Blink' at: 3 @ 3).
+				  (SkCast fighter: 'Isla' spell: 'Gust' at: 4 @ 3).
+				  (SkEndTurn fighter: 'Isla').
+				  (SkMove fighter: 'Odo' to: 5 @ 2).
+				  (SkCast fighter: 'Odo' spell: 'Strike' at: 5 @ 3).
+				  (SkCast fighter: 'Odo' spell: 'Strike' at: 5 @ 3) };
+		  yourself
+]
+
+{ #category : 'puzzles' }
+SkPuzzle class >> theLongWayDown [
+
+	<puzzle: 12>
+	^ (self
+		   named: 'The long way down'
+		   rows: #( '3333000' '3333000' '3333000' '1111000' '0000000' )
+		   grounds: #( '.......' '.......' '.......' '.......' '.......' )
+		   biome: #ruins
+		   fighters: [
+				   {
+					   (self
+						    player: 'Odo'
+						    kit: SkKit warrior
+						    spells: #( 'Strike' 'Shove' 'Crush' )
+						    initiative: 1
+						    at: 4 @ 1).
+					   (self
+						    enemy: 'Grim'
+						    kit: SkKit warrior
+						    hp: 11
+						    at: 4 @ 3
+						    facing: #north) } ])
+		  briefing: 'Whoever is pushed off a cliff falls. One level down is a step; each level more costs 2 HP.';
+		  solution: {
+				  (SkMove fighter: 'Odo' to: 3 @ 3).
+				  (SkCast fighter: 'Odo' spell: 'Strike' at: 4 @ 3).
+				  (SkCast fighter: 'Odo' spell: 'Shove' at: 4 @ 3) };
+		  yourself
+]
+
+{ #category : 'puzzles' }
 SkPuzzle class >> threeGusts [
 
 	<puzzle: 5>

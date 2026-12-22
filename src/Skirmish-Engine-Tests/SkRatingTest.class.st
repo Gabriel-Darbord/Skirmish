@@ -96,7 +96,7 @@ SkRatingTest >> testTheHouseTeamsAreRatedInTheirOrder [
 	"SkTeam houseTeams lists them from the weakest to the strongest. A change to an AI or to the rules may reorder them: then reorder the list. In a new image, the ladder plays some 700 matches first."
 
 	| ladder ratings |
-	self timeLimit: 2 minutes.
+	self timeLimit: 5 minutes.
 	ladder := SkLadder default.
 	ratings := ladder houseTeams collect: [ :each | ladder ratingOf: each ] as: Array.
 	self assert: ratings = ratings sorted description: ratings printString

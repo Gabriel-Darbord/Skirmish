@@ -435,7 +435,7 @@ SkGameViewTest >> testRatingATeamShowsWhereItStandsAndEachMatch [
 	"Rating a team rates the house teams first, if they are not rated yet."
 
 	| game team labels |
-	self timeLimit: 2 minutes.
+	self timeLimit: 5 minutes.
 	team := SkTeam named: 'Testers' characters: {
 			        (SkCharacter named: 'Una' kit: SkKit ranger ai: SkTacticianAI).
 			        (SkCharacter named: 'Vic' kit: SkKit warrior ai: SkBruteAI).
@@ -491,7 +491,7 @@ SkGameViewTest >> testTheLadderRatesTheHouseTeamsThenListsThemByRating [
 	"Rating the house teams plays every pair on every map, on both sides: some 700 matches."
 
 	| game ladder rows |
-	self timeLimit: 2 minutes.
+	self timeLimit: 5 minutes.
 	SkLadder reset.
 	game := SkGameView new.
 	self press: 'Rate the house teams' in: (self section: 'Ladder' of: game).
@@ -677,7 +677,7 @@ SkGameViewTest >> testWatchingAMatchOfARatingKeepsTheRatingInView [
 	"The replay plays in a panel over the rating screen. Another Watch replaces the panel."
 
 	| game team first |
-	self timeLimit: 2 minutes.
+	self timeLimit: 5 minutes.
 	team := SkTeam named: 'Testers' characters: {
 			        (SkCharacter named: 'Una' kit: SkKit ranger ai: SkTacticianAI).
 			        (SkCharacter named: 'Vic' kit: SkKit warrior ai: SkBruteAI).

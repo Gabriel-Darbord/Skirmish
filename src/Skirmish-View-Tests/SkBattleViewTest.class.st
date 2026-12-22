@@ -264,7 +264,7 @@ SkBattleViewTest >> testChosenSpellShowsItsCostRangeAndEffect [
 	view chooseSpell: nil.
 	self
 		assert: view panel hintLines asArray
-		equals: #( 'Click a white cell to walk there.' 'Keys: 1 to 2 choose a spell, Return ends the turn.' )
+		equals: #( 'Click a white cell to walk there.' 'Keys: 1 to 2 choose a spell, Return ends the turn, R rotates.' )
 ]
 
 { #category : 'tests' }
@@ -492,7 +492,7 @@ SkBattleViewTest >> testFighterWithNoSpellCanOnlyWalk [
 	view := self startedView.
 	self assert: view chosenSpell isNil.
 	self assert: view panel statusLines asArray equals: #( 'Round 1: Ann''s turn' '6 AP, 3 MP' ).
-	self assert: view panel hintLines asArray equals: #( 'Click a white cell to walk there.' 'Keys: Return ends the turn.' ).
+	self assert: view panel hintLines asArray equals: #( 'Click a white cell to walk there.' 'Keys: Return ends the turn, R rotates.' ).
 	self assert: view panel buttonNames asArray equals: #( 'End turn' ).
 	view clickCell: 3 @ 1.
 	self assert: view panel hintLines first equals: 'Rejected: another fighter stands there'.
@@ -749,6 +749,20 @@ SkBattleViewTest >> testRejectedActionShowsWhy [
 ]
 
 { #category : 'tests' }
+SkBattleViewTest >> testRotatingDuringASlideWaitsForItsEnd [
+
+	| view |
+	view := self shownViewWithSteps: 60 milliSeconds.
+	view clickCell: 1 @ 3.
+	view rotateBoard.
+	self assert: view board map rotation equals: 0.
+	space settle.
+	self assert: view board map rotation equals: 1.
+	self assert: view isWaitingForPerson.
+	self assert: (view board map entityNamed: 'Ann') position equals: (view board map boardCellOf: 1 @ 3)
+]
+
+{ #category : 'tests' }
 SkBattleViewTest >> testShownACastGlowsWhereItHitsThenItsNumbersFloat [
 	"Shown, Ann's Bolt makes Bob's cell glow in the colour of damage, and the damage waits for the glow's end; then '-2' floats over Bob, and goes."
 
@@ -945,6 +959,21 @@ SkBattleViewTest >> testTheBlastGoesWhenTheSpellCanNoLongerBeCast [
 ]
 
 { #category : 'tests' }
+SkBattleViewTest >> testTheBoardStaysRotatedWhenDrawnAnew [
+	"The button over the board rotates it. A replay that goes back shows the battle anew, seen from the same side."
+
+	| view button |
+	view := self shownView.
+	button := view viewport children detect: [ :each | each isKindOf: TacButton ].
+	self assert: button label equals: 'Rotate'.
+	button eventSimulator click.
+	self assert: view board map rotation equals: 1.
+	view showBattleAsItIs.
+	self assert: view board map rotation equals: 1.
+	self assert: (view board map entityNamed: 'Bob') position equals: (view board map boardCellOf: 3 @ 1)
+]
+
+{ #category : 'tests' }
 SkBattleViewTest >> testTheCardFollowsWhatIsPlayedBack [
 
 	| view |
@@ -954,6 +983,29 @@ SkBattleViewTest >> testTheCardFollowsWhatIsPlayedBack [
 	self assert: view card lines second equals: 'HP 2 of 4, 6 AP, 3 MP'.
 	self cast: 'Bolt' at: 3 @ 1 in: view.
 	self assert: view card isNil
+]
+
+{ #category : 'tests' }
+SkBattleViewTest >> testTheKeyRRotatesTheBoardWhereClicksStillAct [
+	"Ann stays selected, the board fills its frame again, and a click on what shows a battle cell walks there."
+
+	| view board |
+	view := self shownView.
+	board := view board.
+	self pressKey: KeyboardKey R place: 21 in: view.
+	self assert: board map rotation equals: 1.
+	self assert: board selectedEntity equals: (board map entityNamed: 'Ann').
+	self
+		assertCollection: (board reachableCells collect: [ :each | board map battleCellOf: each ])
+		hasSameElements: (battle destinationsOf: battle currentFighter).
+	space settle.
+	self assert: (board boundsInSpace center - view viewport boundsInSpace center) r < 2.
+	board eventSimulator clickAt:
+		(board localPointToGlobal:
+			 ((board topOfCell: (board map boardCellOf: 1 @ 3)) inject: 0 @ 0 into: [ :sum :each | sum + each ]) / 4).
+	space settle.
+	self assert: (battle fighterNamed: 'Ann') position equals: 1 @ 3.
+	self assert: (board map entityNamed: 'Ann') position equals: (board map boardCellOf: 1 @ 3)
 ]
 
 { #category : 'tests' }

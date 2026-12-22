@@ -66,6 +66,28 @@ SkSpellEffectTest >> shove [
 ]
 
 { #category : 'tests' }
+SkSpellEffectTest >> testACliffStopsAPullWithoutDamage [
+
+	| battle |
+	battle := self battleOn: #( '0200' ) annCasting: self hook bobAt: 4 @ 1.
+	self assertRejected: (battle apply: (SkCast fighter: 'Ann' spell: 'Hook' at: 4 @ 1)) because: 'the line of sight is blocked'.
+	battle := self battleOn: #( '2200' ) annCasting: self hook bobAt: 4 @ 1.
+	self
+		assert: (self linesOf: (battle apply: (SkCast fighter: 'Ann' spell: 'Hook' at: 4 @ 1))) allButFirst
+		equals: #( 'Bob loses 1 HP, 9 left' 'Bob is pulled from (4@1) to (3@1)' )
+]
+
+{ #category : 'tests' }
+SkSpellEffectTest >> testACliffStopsAPushAsAWallDoes [
+
+	| battle |
+	battle := self battleOn: #( '0002' ) annCasting: self shove bobAt: 2 @ 1.
+	self
+		assert: (self linesOf: (battle apply: (SkCast fighter: 'Ann' spell: 'Shove' at: 2 @ 1))) allButFirst
+		equals: #( 'Bob loses 2 HP, 8 left' 'Bob is pushed from (2@1) to (3@1)' 'Bob crashes, 1 cell short' 'Bob loses 1 HP, 7 left' )
+]
+
+{ #category : 'tests' }
 SkSpellEffectTest >> testACollisionCanKillAndWin [
 
 	| battle |
@@ -79,8 +101,26 @@ SkSpellEffectTest >> testACollisionCanKillAndWin [
 				           yourself) }.
 	self
 		assert: (self linesOf: (battle apply: (SkCast fighter: 'Ann' spell: 'Shove' at: 2 @ 1))) allButFirst
-		equals: #( 'Bob loses 2 HP, 1 left' 'Bob loses 1 HP, 0 left' 'Bob dies' 'Team red wins in round 1' ).
+		equals:
+		#( 'Bob loses 2 HP, 1 left' 'Bob crashes, 2 cells short' 'Bob loses 1 HP, 0 left' 'Bob dies' 'Team red wins in round 1' ).
 	self assert: battle isOver
+]
+
+{ #category : 'tests' }
+SkSpellEffectTest >> testAFallCanKill [
+
+	| battle |
+	battle := SkBattle terrain: (SkTerrain rows: #( '2200' ) grounds: #( '..l.' )) fighters: {
+			          ((self fighter: 'Ann' team: #red at: 1 @ 1)
+				           initiative: 2;
+				           addSpell: self shove;
+				           yourself).
+			          ((self fighter: 'Bob' team: #blue at: 2 @ 1)
+				           maxHp: 4;
+				           yourself) }.
+	self
+		assert: ((self linesOf: (battle apply: (SkCast fighter: 'Ann' spell: 'Shove' at: 2 @ 1))) allButFirst: 3)
+		equals: #( 'Bob falls 2 levels' 'Bob loses 2 HP, 0 left' 'Bob dies' 'Team red wins in round 1' )
 ]
 
 { #category : 'tests' }
@@ -98,6 +138,27 @@ SkSpellEffectTest >> testAFighterStopsAPush [
 	self assert: (battle fighterNamed: 'Bob') position equals: 3 @ 1.
 	self assert: (battle fighterNamed: 'Bob') hp equals: 7.
 	self assert: (battle fighterNamed: 'Cid') hp equals: 10
+]
+
+{ #category : 'tests' }
+SkSpellEffectTest >> testALeapClimbsTwoLevelsAtMost [
+
+	| battle |
+	battle := self battleOn: #( '00200' ) annCasting: self charge bobAt: 5 @ 1.
+	battle apply: (SkCast fighter: 'Ann' spell: 'Charge' at: 3 @ 1).
+	self assert: (battle fighterNamed: 'Ann') position equals: 3 @ 1.
+	battle := self battleOn: #( '00300' ) annCasting: self charge bobAt: 5 @ 1.
+	self assertRejected: (battle apply: (SkCast fighter: 'Ann' spell: 'Charge' at: 3 @ 1)) because: 'the cell is too high to leap to'
+]
+
+{ #category : 'tests' }
+SkSpellEffectTest >> testALeapComesDownFromAnyHeightUnharmed [
+
+	| battle |
+	battle := self battleOn: #( '90000' ) annCasting: self charge bobAt: 5 @ 1.
+	self
+		assert: (self linesOf: (battle apply: (SkCast fighter: 'Ann' spell: 'Charge' at: 3 @ 1)))
+		equals: #( 'Ann casts Charge at (3@1), facing east' 'Ann leaps from (1@1) to (3@1), facing east' )
 ]
 
 { #category : 'tests' }
@@ -126,6 +187,16 @@ SkSpellEffectTest >> testALeapNeedsAFreeCellToLandOn [
 ]
 
 { #category : 'tests' }
+SkSpellEffectTest >> testAPullOffACliffIsAFall [
+
+	| battle |
+	battle := self battleOn: #( '00022' ) annCasting: self hook bobAt: 4 @ 1.
+	self
+		assert: (self linesOf: (battle apply: (SkCast fighter: 'Ann' spell: 'Hook' at: 4 @ 1))) allButFirst
+		equals: #( 'Bob loses 1 HP, 9 left' 'Bob is pulled from (4@1) to (3@1)' 'Bob falls 2 levels' 'Bob loses 2 HP, 7 left' )
+]
+
+{ #category : 'tests' }
 SkSpellEffectTest >> testAPullStopsNextToTheCasterWithoutDamage [
 
 	| battle |
@@ -137,6 +208,16 @@ SkSpellEffectTest >> testAPullStopsNextToTheCasterWithoutDamage [
 	battle apply: (SkCast fighter: 'Ann' spell: 'Hook' at: 3 @ 1).
 	self assert: (battle fighterNamed: 'Bob') position equals: 2 @ 1.
 	self assert: (battle fighterNamed: 'Bob') hp equals: 9
+]
+
+{ #category : 'tests' }
+SkSpellEffectTest >> testAPushClimbsAStep [
+
+	| battle |
+	battle := self battleOn: #( '0012' ) annCasting: self shove bobAt: 2 @ 1.
+	self
+		assert: (self linesOf: (battle apply: (SkCast fighter: 'Ann' spell: 'Shove' at: 2 @ 1))) allButFirst
+		equals: #( 'Bob loses 2 HP, 8 left' 'Bob is pushed from (2@1) to (4@1)' )
 ]
 
 { #category : 'tests' }
@@ -152,18 +233,51 @@ SkSpellEffectTest >> testAPushMovesTheTargetAwayAlongTheLine [
 ]
 
 { #category : 'tests' }
+SkSpellEffectTest >> testAPushOffACliffIsAFallThatEndsIt [
+
+	| battle |
+	battle := self battleOn: #( '33000' ) annCasting: self shove bobAt: 2 @ 1.
+	self
+		assert: (self linesOf: (battle apply: (SkCast fighter: 'Ann' spell: 'Shove' at: 2 @ 1))) allButFirst
+		equals: #( 'Bob loses 2 HP, 8 left' 'Bob is pushed from (2@1) to (3@1)' 'Bob falls 3 levels' 'Bob loses 4 HP, 4 left' ).
+	battle := self battleOn: #( '22000' ) annCasting: self shove bobAt: 2 @ 1.
+	battle apply: (SkCast fighter: 'Ann' spell: 'Shove' at: 2 @ 1).
+	self assert: (battle fighterNamed: 'Bob') position equals: 3 @ 1.
+	self assert: (battle fighterNamed: 'Bob') hp equals: 6
+]
+
+{ #category : 'tests' }
 SkSpellEffectTest >> testAPushStoppedEarlyDealsADamageForEachCellLeft [
+	"The edge of the map, water and a rock stop it alike."
 
 	| battle |
 	battle := self battleOn: #( '000' ) annCasting: self shove bobAt: 2 @ 1.
 	self
 		assert: (self linesOf: (battle apply: (SkCast fighter: 'Ann' spell: 'Shove' at: 2 @ 1))) allButFirst
-		equals: #( 'Bob loses 2 HP, 8 left' 'Bob is pushed from (2@1) to (3@1)' 'Bob loses 1 HP, 7 left' ).
+		equals: #( 'Bob loses 2 HP, 8 left' 'Bob is pushed from (2@1) to (3@1)' 'Bob crashes, 1 cell short' 'Bob loses 1 HP, 7 left' ).
 	battle := self battleOn: #( '00~0' ) annCasting: self shove bobAt: 2 @ 1.
 	self
 		assert: (self linesOf: (battle apply: (SkCast fighter: 'Ann' spell: 'Shove' at: 2 @ 1))) allButFirst
-		equals: #( 'Bob loses 2 HP, 8 left' 'Bob loses 2 HP, 6 left' ).
-	self assert: (battle fighterNamed: 'Bob') position equals: 2 @ 1
+		equals: #( 'Bob loses 2 HP, 8 left' 'Bob crashes, 2 cells short' 'Bob loses 2 HP, 6 left' ).
+	self assert: (battle fighterNamed: 'Bob') position equals: 2 @ 1.
+	battle := SkBattle terrain: (SkTerrain rows: #( '0000' ) grounds: #( '..k.' )) fighters: {
+			          ((self fighter: 'Ann' team: #red at: 1 @ 1)
+				           initiative: 2;
+				           addSpell: self shove;
+				           yourself).
+			          (self fighter: 'Bob' team: #blue at: 2 @ 1) }.
+	battle apply: (SkCast fighter: 'Ann' spell: 'Shove' at: 2 @ 1).
+	self assert: (battle fighterNamed: 'Bob') hp equals: 6
+]
+
+{ #category : 'tests' }
+SkSpellEffectTest >> testAStepDownIsNoFall [
+
+	| battle |
+	battle := self battleOn: #( '2210' ) annCasting: self shove bobAt: 2 @ 1.
+	self
+		assert: (self linesOf: (battle apply: (SkCast fighter: 'Ann' spell: 'Shove' at: 2 @ 1))) allButFirst
+		equals: #( 'Bob loses 2 HP, 8 left' 'Bob is pushed from (2@1) to (4@1)' )
 ]
 
 { #category : 'tests' }
@@ -191,6 +305,22 @@ SkSpellEffectTest >> testMovingSpellsPrintWhatTheyDo [
 				  to: 4
 				  damage: 0) withPull: 2) printString
 		equals: 'Rescue (3 AP, range 2-4, pull 2)'
+]
+
+{ #category : 'tests' }
+SkSpellEffectTest >> testNobodyFallsOnAnybody [
+
+	| battle |
+	battle := self battleOn: #( '2200' ) with: {
+			          ((self fighter: 'Ann' team: #red at: 1 @ 1)
+				           initiative: 2;
+				           addSpell: self shove;
+				           yourself).
+			          (self fighter: 'Bob' team: #blue at: 2 @ 1).
+			          (self fighter: 'Cid' team: #blue at: 3 @ 1) }.
+	battle apply: (SkCast fighter: 'Ann' spell: 'Shove' at: 2 @ 1).
+	self assert: (battle fighterNamed: 'Bob') position equals: 2 @ 1.
+	self assert: (battle fighterNamed: 'Bob') hp equals: 6
 ]
 
 { #category : 'tests' }
@@ -226,4 +356,19 @@ SkSpellEffectTest >> testOnlySpellsWithoutAnAreaPushOrPull [
 		raise: Error
 		whoseDescriptionIncludes: '1 cell or more'
 		description: 'leap range'
+]
+
+{ #category : 'tests' }
+SkSpellEffectTest >> testTheGroundAtTheFootOfACliffActsAfterTheFall [
+
+	| battle |
+	battle := SkBattle terrain: (SkTerrain rows: #( '2200' ) grounds: #( '..l.' )) fighters: {
+			          ((self fighter: 'Ann' team: #red at: 1 @ 1)
+				           initiative: 2;
+				           addSpell: self shove;
+				           yourself).
+			          (self fighter: 'Bob' team: #blue at: 2 @ 1) }.
+	self
+		assert: ((self linesOf: (battle apply: (SkCast fighter: 'Ann' spell: 'Shove' at: 2 @ 1))) copyFrom: 3 to: 6)
+		equals: #( 'Bob is pushed from (2@1) to (3@1)' 'Bob falls 2 levels' 'Bob loses 2 HP, 6 left' 'Bob enters the lava at (3@1)' )
 ]

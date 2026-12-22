@@ -27,6 +27,7 @@ New to the game? Start with the first mission or the first puzzle.
 - Before you click, the board shows what will happen: the way you walk and its
   cost, the HP each fighter loses or gains, who dies, and where a push, a pull
   or a leap ends.
+- Turn the board with R, or the Rotate button, to see behind a cliff.
 - Point at a fighter to read its HP, points, statuses and spells, and to see
   where it can walk on its next turn. This works while AIs play too.
 - The figures under the board are in the order they play. Point at one, or
@@ -42,6 +43,21 @@ New to the game? Start with the first mission or the first puzzle.
 | 1 to 9 | Choose a spell, or put it away |
 | Escape, or a right click | Put the chosen spell away |
 | Return | End the turn |
+| R | Turn the board a quarter turn |
+
+### Heights and pushes
+
+A line on the side of a cliff marks each level.
+
+- A walk climbs or drops one level at a time. A higher step is a cliff: look for
+  the way up.
+- A leap climbs two levels, and comes down from any height unharmed.
+- A push stops at a wall, a cliff, water, another fighter or the edge of the map.
+  It then deals 1 damage for each cell left.
+- Pushed or pulled off a cliff, a fighter falls, and loses 2 HP for each level
+  past the first.
+
+### Watching
 
 When you watch AIs, you can pause, step, go back, and play on from any turn.
 Debug opens the Pharo debugger inside an AI's turn.

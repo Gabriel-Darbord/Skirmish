@@ -1,5 +1,5 @@
 "
-I am a map of the arena: a biome, rows of terrain and of grounds (see SkTerrain class>>rows:grounds:), and three start cells for each side, red on the left, blue on the right. A map may have any size, and its sides need not mirror each other: a match between two teams is played on both sides. The biome is only a name, for the view to choose colours. Maps are class-side methods with the pragma <skirmishMap>, which SkArenaMap all finds; a player can add one the same way. A map whose method fails, or that no battle could start on, is still listed, with what is wrong, but nobody can fight on it.
+I am a map of the arena: a biome, rows of terrain and of grounds (see SkTerrain class>>rows:grounds:), and three start cells for each side, red on the left, blue on the right. A map may have any size, and its sides need not mirror each other: a match between two teams is played on both sides. The biome is only a name, for the view to choose colours. Heights with few ways up make a map worth fighting for: leave no cell where a walker, pushed there, would be shut in. Maps are class-side methods with the pragma <skirmishMap>, which SkArenaMap all finds; a player can add one the same way. A map whose method fails, or that no battle could start on, is still listed, with what is wrong, but nobody can fight on it.
 "
 Class {
 	#name : 'SkArenaMap',
@@ -38,25 +38,25 @@ SkArenaMap class >> biomes [
 
 { #category : 'maps' }
 SkArenaMap class >> caldera [
-	"A lava pool in the middle of a crater: the way is around it, over the rocks."
+	"A lava pool under the cliffs of a crater. The way along the rim is short, and one push away from the lava; the way around, below, is safe and longer."
 
 	<skirmishMap>
 	^ self
 		  named: 'Caldera'
 		  biome: #volcano
-		  rows: #( '001000100' '011000110' '000000000' '000000000' '000000000' '011000110' '001000100' )
-		  grounds: #( '.........' '.k.....k.' '....l....' '...lll...' '....l....' '.k.....k.' '.........' )
+		  rows: #( '000000000' '012222210' '002000200' '001000100' '002000200' '012222210' '000000000' )
+		  grounds: #( '....k....' '.........' '...lll...' '...lll...' '...lll...' '.........' '....k....' )
 ]
 
 { #category : 'maps' }
 SkArenaMap class >> crossroads [
-	"An open meadow with three beacons down its middle: hold two of them, or fight for the third."
+	"An open meadow with three beacons down its middle: hold two of them, or fight for the third. The middle one stands on a ledge, with a way up from the north and one from the south."
 
 	<skirmishMap>
 	^ self
 		  named: 'Crossroads'
 		  biome: #meadow
-		  rows: #( '000000000' '000010000' '000000000' '001000100' '000000000' '000010000' '000000000' )
+		  rows: #( '000000000' '000000000' '000010000' '000222000' '000010000' '000000000' '000000000' )
 		  grounds: #( '...b.b...' '.........' '.........' '.........' '.........' '.........' '...b.b...' )
 		  beacons: {
 				  (5 @ 1).
@@ -67,13 +67,13 @@ SkArenaMap class >> crossroads [
 
 { #category : 'maps' }
 SkArenaMap class >> fen [
-	"A marsh: a fighter sees 3 cells in fog, and not through the reeds. One beacon stands on the mound in the middle."
+	"A marsh: a fighter sees 3 cells in fog, and not through the reeds. One beacon stands on a mound in the middle, steep to the north and the south."
 
 	<skirmishMap>
 	^ self
 		  named: 'Fen'
 		  biome: #marsh
-		  rows: #( '000000000' '00~000~00' '000010000' '000121000' '000010000' '00~000~00' '000000000' )
+		  rows: #( '000000000' '00~000~00' '000000000' '000121000' '000000000' '00~000~00' '000000000' )
 		  grounds: #( '.r.....r.' '...r.r...' '.r.....r.' '...r.r...' '.r.....r.' '...r.r...' '.r.....r.' )
 		  beacons: { (5 @ 4) }
 		  sight: 3
@@ -81,12 +81,12 @@ SkArenaMap class >> fen [
 
 { #category : 'maps' }
 SkArenaMap class >> field [
-	"An open field with a hill in its middle."
+	"An open field with a flat hill in its middle: cliffs to the east and the west, a way up from the north and one from the south."
 
 	<skirmishMap>
 	^ self
 		  named: 'Field'
-		  rows: #( '000000000' '000000000' '000010000' '000121000' '000010000' '000000000' '000000000' )
+		  rows: #( '000000000' '000010000' '000222000' '000222000' '000222000' '000010000' '000000000' )
 		  redStarts: {
 				  (1 @ 2).
 				  (1 @ 4).
@@ -99,12 +99,12 @@ SkArenaMap class >> field [
 
 { #category : 'maps' }
 SkArenaMap class >> ford [
-	"A river across the middle, with two fords."
+	"A river across the middle, with two fords, and a bluff on each bank that looks down on both."
 
 	<skirmishMap>
 	^ self
 		  named: 'Ford'
-		  rows: #( '0000~0000' '0000~0000' '000000000' '0000~0000' '000000000' '0000~0000' '0000~0000' )
+		  rows: #( '0000~0000' '0000~0000' '000000000' '0012~2100' '000000000' '0000~0000' '0000~0000' )
 		  redStarts: {
 				  (1 @ 2).
 				  (1 @ 4).
@@ -141,30 +141,30 @@ SkArenaMap class >> fromMethods: someMethods [
 
 { #category : 'maps' }
 SkArenaMap class >> glade [
-	"A meadow with bushes to hide behind, and a spring on the hill in its middle."
+	"A meadow with bushes to hide behind, under an escarpment with a spring: two ways up, and a cliff between them."
 
 	<skirmishMap>
 	^ self
 		  named: 'Glade'
 		  biome: #meadow
-		  rows: #( '000000000' '000000000' '000010000' '000121000' '000010000' '000000000' '000000000' )
-		  grounds: #( '..b...b..' '...k.k...' '.b.....b.' '....s....' '.b.....b.' '...k.k...' '..b...b..' )
+		  rows: #( '002333200' '002222200' '000101000' '000000000' '000000000' '000000000' '000000000' )
+		  grounds: #( '.........' '....s....' '.b.....b.' '....k....' '.b.....b.' '...k.k...' '..b...b..' )
 ]
 
 { #category : 'maps' }
 SkArenaMap class >> gorge [
-	"A large map: two ways lead along the cliffs, one through the water in the middle, past a beacon."
+	"A large map: a way along the top of each cliff, and one below, through the water in the middle, past a beacon."
 
 	<skirmishMap>
 	^ self
 		  named: 'Gorge'
 		  biome: #ruins
 		  rows:
-			  #( '0000011100000' '0000122210000' '0000001000000' '000~~000~~000' '0000000000000' '000~~000~~000' '0000001000000'
-			     '0000122210000' '0000011100000' )
+			  #( '0001233321000' '0001222221000' '0000000000000' '000~~000~~000' '0000000000000' '000~~000~~000' '0000000000000'
+			     '0001222221000' '0001233321000' )
 		  grounds:
-			  #( '...b.....b...' '......k......' '.............' '.............' '...b.....b...' '.............' '.............'
-			     '......k......' '...b.....b...' )
+			  #( '.............' '......k......' '.............' '.............' '...b.....b...' '.............' '.............'
+			     '......k......' '.............' )
 		  redStarts: {
 				  (1 @ 3).
 				  (1 @ 5).
@@ -268,6 +268,32 @@ SkArenaMap class >> named: aName rows: someRows redStarts: redCells blueStarts: 
 		  blueStarts: blueCells
 ]
 
+{ #category : 'maps' }
+SkArenaMap class >> ridge [
+	"A large map: a mountain ridge between the sides. A stair on each side leads to the pass and its beacon; the ways around the ends are long and low. From the pass, one climbs along the ridge, with a deep fall on either side. The rocks beside the stairs are for who can leap."
+
+	<skirmishMap>
+	^ self
+		  named: 'Ridge'
+		  biome: #ruins
+		  rows:
+		  #( '00000000000' '00000400000' '00000400000' '00200400200' '00012321000' '00200400200' '00000400000' '00000400000'
+		     '00000000000' )
+		  grounds:
+		  #( '...b...b...' '...........' '...........' '...........' '...........' '...........' '...........' '...........'
+		     '...b...b...' )
+		  redStarts: {
+				  (1 @ 3).
+				  (1 @ 5).
+				  (1 @ 7) }
+		  blueStarts: {
+				  (11 @ 3).
+				  (11 @ 5).
+				  (11 @ 7) }
+		  beacons: { (6 @ 5) }
+		  sight: 5
+]
+
 { #category : 'private' }
 SkArenaMap class >> starts [
 	"The start cells of every map: three on each side, mirrored."
@@ -285,14 +311,14 @@ SkArenaMap class >> starts [
 
 { #category : 'maps' }
 SkArenaMap class >> temple [
-	"The ruins of a temple on terraces: pillars break the lines of sight, and a shrine in the middle gives might."
+	"The ruins of a temple on a high base, with a stair on each side: pillars break the lines of sight, and a shrine in the middle gives might."
 
 	<skirmishMap>
 	^ self
 		  named: 'Temple'
 		  biome: #ruins
-		  rows: #( '000000000' '001111100' '001222100' '001222100' '001222100' '001111100' '000000000' )
-		  grounds: #( '....p....' '..p...p..' '.........' '.p..h..p.' '.........' '..p...p..' '....p....' )
+		  rows: #( '000010000' '002222200' '002222200' '012232210' '002222200' '002222200' '000010000' )
+		  grounds: #( '.........' '..p...p..' '.........' '....h....' '.........' '..p...p..' '.........' )
 ]
 
 { #category : 'maps' }

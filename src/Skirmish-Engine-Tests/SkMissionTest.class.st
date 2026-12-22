@@ -15,27 +15,27 @@ SkMissionTest >> knownAIsFor: aMission [
 					     ('Wyn' -> SkTacticianAI) }).
 				    ('The mill hill' -> {
 					     ('Odo' -> SkKiterAI).
-					     ('Wyn' -> SkMageAI).
-					     ('Nessa' -> SkTacticianAI) }).
+					     ('Wyn' -> SkRusherAI).
+					     ('Nessa' -> SkHealerAI) }).
 				    ('The reed road' -> {
 					     ('Odo' -> SkTrapperAI).
 					     ('Wyn' -> SkTacticianAI).
 					     ('Nessa' -> SkTacticianAI).
 					     ('Isla' -> SkBruteAI) }).
 				    ('The toll tower' -> {
+					     ('Odo' -> SkTurtleAI).
+					     ('Wyn' -> SkTurtleAI).
+					     ('Nessa' -> SkTacticianAI).
+					     ('Isla' -> SkMageAI) }).
+				    ('Three fires' -> {
 					     ('Odo' -> SkBruteAI).
+					     ('Wyn' -> SkBruteAI).
+					     ('Nessa' -> SkRusherAI).
+					     ('Isla' -> SkTrapperAI) }).
+				    ('The cinder gate' -> {
+					     ('Odo' -> SkTacticianAI).
 					     ('Wyn' -> SkTrapperAI).
 					     ('Nessa' -> SkTacticianAI).
-					     ('Isla' -> SkTurtleAI) }).
-				    ('Three fires' -> {
-					     ('Odo' -> SkTacticianAI).
-					     ('Wyn' -> SkKiterAI).
-					     ('Nessa' -> SkTurtleAI).
-					     ('Isla' -> SkBruteAI) }).
-				    ('The cinder gate' -> {
-					     ('Odo' -> SkTurtleAI).
-					     ('Wyn' -> SkTacticianAI).
-					     ('Nessa' -> SkBruteAI).
 					     ('Isla' -> SkBruteAI).
 					     ('Pia' -> SkMageAI) }) }) at: aMission name)
 ]

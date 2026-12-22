@@ -7,6 +7,8 @@ In a battle with aims, the panel says what the side shown must do (orderLines).
 
 When the battle waits for a person, and all is played back, the board outlines the current fighter and tints the cells where a click acts. A click walks there, or casts the spell chosen with a button or a key, which puts the spell away. A right click or Escape puts it away without casting. Before the click, the board shows what it would do (SkBoardElement>>showAim). The battle judges every action, and I show the reason of a rejected one until the next.
 
+R, or the button over the board, turns it a quarter turn, at once or when the slide under way ends.
+
 Pointing at a fighter, on the board or in the turn order, shows its SkFighterCard, whoever plays.
 
 ```
@@ -40,7 +42,8 @@ Class {
 		'prologue',
 		'timeline',
 		'card',
-		'playing'
+		'playing',
+		'rotationsDue'
 	],
 	#category : 'Skirmish-View',
 	#package : 'Skirmish-View'
@@ -243,10 +246,9 @@ SkBattleView >> float: aString color: aColor over: aName [
 SkBattleView >> floatingTexts [
 	"The texts floating above the board now."
 
-	^ (viewport children asArray copyWithoutAll: {
-			   board.
-			   card }) flatCollect: [ :each |
-		  each children select: [ :child | child isKindOf: BlTextElement ] thenCollect: [ :child | child text asString ] ]
+	^ viewport children
+		  select: [ :each | each id = #float ]
+		  thenCollect: [ :each | (each children detect: [ :child | child isKindOf: BlTextElement ]) text asString ]
 ]
 
 { #category : 'actions' }
@@ -296,6 +298,7 @@ SkBattleView >> initialize [
 	endOffers := OrderedCollection new.
 	endNotes := [ :aBattle | #(  ) ].
 	prologue := #(  ).
+	rotationsDue := 0.
 	isPlaying := false.
 	isSliding := false.
 	isTurnDue := false.
@@ -324,9 +327,9 @@ SkBattleView >> keysLine [
 
 	| size |
 	size := battle currentFighter spells size.
-	size = 0 ifTrue: [ ^ 'Keys: Return ends the turn.' ].
-	size = 1 ifTrue: [ ^ 'Keys: 1 chooses the spell, Return ends the turn.' ].
-	^ 'Keys: 1 to {1} choose a spell, Return ends the turn.' format: { size }
+	size = 0 ifTrue: [ ^ 'Keys: Return ends the turn, R rotates.' ].
+	size = 1 ifTrue: [ ^ 'Keys: 1 chooses the spell, Return ends the turn, R rotates.' ].
+	^ 'Keys: 1 to {1} choose a spell, Return ends the turn, R rotates.' format: { size }
 ]
 
 { #category : 'playing' }
@@ -387,6 +390,7 @@ SkBattleView >> newFloat: aString color: aColor [
 	"A dark pill with aString in aColor, so that it reads over the board and the badges."
 
 	^ BlElement new
+		  id: #float;
 		  layout: BlFrameLayout new;
 		  constraintsDo: [ :c |
 				  c horizontal fitContent.
@@ -511,6 +515,7 @@ SkBattleView >> playPending [
 	isPlaying ifTrue: [ ^ self ].
 	isPlaying := true.
 	[
+		self rotateAsAsked.
 		[ isSliding not and: [ pending isNotEmpty ] ] whileTrue: [ self play: pending removeFirst ].
 		isSliding ifFalse: [
 				self drawBoard.
@@ -570,12 +575,13 @@ SkBattleView >> pointsLines [
 
 { #category : 'actions' }
 SkBattleView >> press: aKeyEvent [
-	"The digits choose a spell, Escape puts it away, and Return ends the turn. A key held down counts once."
+	"R rotates the board, whoever plays. The digits choose a spell, Escape puts it away, and Return ends the turn. A key held down counts once."
 
 	| key spells digit |
 	aKeyEvent isRepeated ifTrue: [ ^ self ].
-	self isWaitingForPerson ifFalse: [ ^ self ].
 	key := aKeyEvent key.
+	key = KeyboardKey R ifTrue: [ ^ self rotateBoard ].
+	self isWaitingForPerson ifFalse: [ ^ self ].
 	key = KeyboardKey escape ifTrue: [ ^ self chooseSpell: nil ].
 	({
 		 KeyboardKey enter.
@@ -650,6 +656,23 @@ SkBattleView >> rightClickCell: aCellOrNil [
 	aCellOrNil ifNotNil: [ self clickCell: aCellOrNil ]
 ]
 
+{ #category : 'playing' }
+SkBattleView >> rotateAsAsked [
+	"Give the board the quarter turns asked for while a fighter slid."
+
+	(isSliding or: [ rotationsDue = 0 ]) ifTrue: [ ^ self ].
+	rotationsDue timesRepeat: [ board rotateIn: viewport ].
+	rotationsDue := 0
+]
+
+{ #category : 'actions' }
+SkBattleView >> rotateBoard [
+	"Turn the board a quarter turn, at once, or at the end of the slide or of the glow under way, which knows the cells as they are now."
+
+	rotationsDue := rotationsDue + 1.
+	self rotateAsAsked
+]
+
 { #category : 'initialization' }
 SkBattleView >> setBattle: aBattle [
 	"Show aBattle as it is now. Nothing is played back yet: see start."
@@ -660,7 +683,7 @@ SkBattleView >> setBattle: aBattle [
 		         whenSecondaryClickDo: [ :cellOrNil | self rightClickCell: cellOrNil ];
 		         whenCellHoveredDo: [ :cellOrNil | self pointAtCell: cellOrNil ];
 		         yourself.
-	viewport := board newViewport.
+	viewport := board newViewportRotatedBy: [ self rotateBoard ].
 	timeline := SkTimeline new
 		            whenPointedDo: [ :aNameOrNil | self pointAtFighter: aNameOrNil ];
 		            whenClickedDo: [ :aName | self clickFighter: aName ];
@@ -783,6 +806,13 @@ SkBattleView >> showHp: aNumber of: aName [
 	board map showHp: aNumber of: aName.
 	board redrawKeepingSelection.
 	self refreshTimeline
+]
+
+{ #category : 'playing' }
+SkBattleView >> showMishap: aString of: aName [
+	"A push ended badly for the fighter named aName: float why, over the HP it costs."
+
+	self float: aString color: SkBoardElement damageColor over: aName
 ]
 
 { #category : 'playing' }

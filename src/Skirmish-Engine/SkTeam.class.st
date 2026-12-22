@@ -155,12 +155,12 @@ SkTeam class >> houseTeams [
 
 	^ {
 		  self recruits.
-		  self stampede.
 		  self brawlers.
+		  self stampede.
 		  self trio.
 		  self farShots.
-		  self snares.
 		  self shell.
+		  self snares.
 		  self phalanx }
 ]
 

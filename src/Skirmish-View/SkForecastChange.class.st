@@ -1,5 +1,5 @@
 "
-I am what an action would do to one fighter (see SkForecast): the cells it goes through, whether it walks there or is pushed, pulled or leaps, the HP it loses and gains, what its shield absorbs, the statuses it gets, and whether it dies.
+I am what an action would do to one fighter (see SkForecast): the cells it goes through, whether it walks there or is pushed, pulled or leaps, the HP it loses and gains, what its shield absorbs, the statuses it gets, whether a push makes it crash or fall, and whether it dies.
 
 My cells are those of the battle. My trail starts with the cell the fighter leaves, and is empty when it stays.
 "
@@ -14,7 +14,8 @@ Class {
 		'gained',
 		'absorbed',
 		'statuses',
-		'isDying'
+		'isDying',
+		'mishaps'
 	],
 	#category : 'Skirmish-View',
 	#package : 'Skirmish-View'
@@ -72,6 +73,7 @@ SkForecastChange >> initialize [
 	super initialize.
 	trail := OrderedCollection new.
 	statuses := OrderedCollection new.
+	mishaps := OrderedCollection new.
 	isWalk := false.
 	isDying := false.
 	lost := 0.
@@ -137,9 +139,16 @@ SkForecastChange >> statuses [
 	^ statuses
 ]
 
+{ #category : 'reading' }
+SkForecastChange >> suffer: aString [
+	"A push ends badly: aString says how, such as 'falls'. The HP it costs come apart."
+
+	mishaps add: aString
+]
+
 { #category : 'printing' }
 SkForecastChange >> text [
-	"What happens to the fighter, short enough to lie over it: '-5, dies', '2 MP', '-1, poison'. Empty when nothing shows but a move."
+	"What happens to the fighter, short enough to lie over it: '-5, dies', '2 MP', '-6, falls', '-1, poison'. Empty when nothing shows but a move."
 
 	| parts |
 	parts := OrderedCollection new.
@@ -147,6 +156,7 @@ SkForecastChange >> text [
 	lost > 0 ifTrue: [ parts add: '-' , lost printString ].
 	absorbed > 0 ifTrue: [ parts add: ('shield takes {1}' format: { absorbed }) ].
 	gained > 0 ifTrue: [ parts add: '+' , gained printString ].
+	parts addAll: mishaps.
 	parts addAll: (statuses collect: [ :each | each asString ]).
 	isDying ifTrue: [ parts add: 'dies' ].
 	^ ', ' join: parts

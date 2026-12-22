@@ -1,7 +1,7 @@
 "
 I am the map of a battle, a TacGrid: its size, the height of each cell, which cells are water, and the ground a map lays on a cell, if any.
 
-Cells are points from 1@1 to width@height; x grows east and y grows south. A fighter can step to one of the 4 neighbouring cells when it is not water, its ground can be walked on, and its height differs by 1 at most. Distances count cells along the grid.
+Cells are points from 1@1 to width@height; x grows east and y grows south. A fighter can step to one of the 4 neighbouring cells when it is not water, its ground can be walked on, and its height differs by 1 at most: more is a cliff. Distances count cells along the grid.
 
 	SkTerrain rows: #('0012' '0~~1').
 	SkTerrain rows: #('0012' '0~~1') grounds: #('b...' '...l').
@@ -121,7 +121,7 @@ SkTerrain >> canStepFrom: aCell to: anotherCell [
 	"One step goes to a neighbouring walkable cell, climbing or dropping 1 height level at most."
 
 	^ (self distanceFrom: aCell to: anotherCell) = 1 and: [
-		  (self isWalkable: anotherCell) and: [ ((self heightAt: aCell) - (self heightAt: anotherCell)) abs <= 1 ] ]
+		  (self isWalkable: anotherCell) and: [ (self climbFrom: aCell to: anotherCell) abs <= 1 ] ]
 ]
 
 { #category : 'sight' }
@@ -138,6 +138,13 @@ SkTerrain >> cellsSeenFrom: someCells blockedBy: aBlock [
 		  within: sight
 		  unless: [ :crossed :from :to |
 		  (self heightAt: crossed) > ((self heightAt: from) max: (self heightAt: to)) or: [ aBlock value: crossed ] ]
+]
+
+{ #category : 'accessing' }
+SkTerrain >> climbFrom: aCell to: anotherCell [
+	"How many height levels anotherCell is above aCell; below 0 when it is lower."
+
+	^ (self heightAt: anotherCell) - (self heightAt: aCell)
 ]
 
 { #category : 'accessing' }

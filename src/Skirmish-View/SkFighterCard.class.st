@@ -51,7 +51,7 @@ SkFighterCard >> initialize [
 	self
 		layout: (BlLinearLayout vertical cellSpacing: 2);
 		padding: (BlInsets all: 8);
-		position: 10 @ 10;
+		position: 10 @ 52;
 		geometry: (BlRoundedRectangleGeometry cornerRadius: 8);
 		background: (Color
 				 r: 0.07

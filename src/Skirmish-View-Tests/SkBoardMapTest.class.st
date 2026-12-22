@@ -16,6 +16,40 @@ SkBoardMapTest >> testAFighterOfNoKitIsDrawnPlain [
 ]
 
 { #category : 'tests' }
+SkBoardMapTest >> testAQuarterTurnIsClockwise [
+	"The corner at the top of the board, the west of the first row, goes to its right."
+
+	| map |
+	map := SkBoardMap battle: battle.
+	map rotation: 1.
+	self assert: (map boardCellOf: 1 @ 1) equals: 2 @ 0.
+	self assert: (map boardCellOf: 4 @ 1) equals: 2 @ 3
+]
+
+{ #category : 'tests' }
+SkBoardMapTest >> testARotatedMapShowsTheSameBattle [
+	"Each quarter turn shows every cell and every fighter of the battle somewhere else, with the same heights; four of them, where it was."
+
+	| map terrain |
+	terrain := battle terrain.
+	map := SkBoardMap battle: battle.
+	#( 1 2 3 0 ) do: [ :rotation |
+			map rotation: rotation.
+			self assert: map extent equals: (rotation even
+					 ifTrue: [ 4 @ 3 ]
+					 ifFalse: [ 3 @ 4 ]).
+			terrain cellsDo: [ :cell |
+					| shown |
+					shown := map boardCellOf: cell.
+					self assert: (map includesCell: shown).
+					self assert: (map battleCellOf: shown) equals: cell.
+					self assert: (map at: shown) = #water equals: (terrain isWaterAt: cell).
+					(terrain isWaterAt: cell) ifFalse: [ self assert: (map heightAt: shown) equals: (terrain heightAt: cell) + 1 ] ].
+			battle fighters do: [ :each | self assert: (map entityNamed: each name) position equals: (map boardCellOf: each position) ] ].
+	self assert: (map entityNamed: 'Bob') position equals: 2 @ 0
+]
+
+{ #category : 'tests' }
 SkBoardMapTest >> testActionOfAClickIsTheChosenOne [
 
 	| map ann |

@@ -5,6 +5,8 @@ SkBattleView outlines a fighter with `showSelection:`, which also tints the cell
 
 Over a tinted cell, I show what a click there would do (`showAim`), as my map foresees it: the cells a walk goes through, the blast of a spell in orange, a ghost where each fighter moved would land, with an arrow, and over each fighter touched, the HP it loses or gains and what else happens to it. Over any other fighter, while no spell is chosen, I tint the cells it could walk to, in its team's colour. `aimMarkers` holds all this but the blast, which is in `blastMarkers`.
 
+A cliff hides what is behind it: `rotateIn:` turns the board, and a line on the sides of a column marks each level.
+
 Cells that a team must reach hold a diamond in its colour. Badges that would cover each other are lifted (`spreadBadges`).
 
 What an AI noted on a cell I outline in amber on the cell, and show in an amber tag hanging from its front corner, above the fighters and below the badges. `noteTags` holds the tags.
@@ -20,7 +22,8 @@ Class {
 		'rangeMarkers',
 		'aimMarkers',
 		'secondaryAction',
-		'hoverAction'
+		'hoverAction',
+		'rotation'
 	],
 	#category : 'Skirmish-View',
 	#package : 'Skirmish-View'
@@ -145,7 +148,7 @@ SkBoardElement >> addBadgeFor: anEntity [
 
 { #category : 'building' }
 SkBoardElement >> addColumn: aCell [
-	"As IsoMapElement>>addColumn:, with the sides in the colours of my map's biome; then the ground of the cell, if it has one (see addGroundOf:)."
+	"As IsoMapElement>>addColumn:, with the sides in the colours of my map's biome and a seam at each level; then the ground of the cell, if it has one (see addGroundOf:)."
 
 	| corners up palette |
 	palette := self palette.
@@ -166,6 +169,7 @@ SkBoardElement >> addColumn: aCell [
 				(corners at: 2).
 				(corners at: 3) }
 		color: palette rightSide.
+	self addSeamsOf: aCell.
 	topFaces at: aCell put: (self addPolygon: (self topOfCell: aCell) color: (self colorOfTerrain: (map at: aCell) at: aCell)).
 	self addGroundOf: aCell
 ]
@@ -189,6 +193,18 @@ SkBoardElement >> addGroundOf: aCell [
 	map goalAt: aCell ifFound: [ :team | self addPiece: (self newGoalOf: aCell for: team) ] ifNone: [ ].
 	(map notesAt: aCell) ifNotEmpty: [ self addPiece: (self newNoteOutlineOf: aCell) ].
 	standing do: [ :each | self addPiece: each ]
+]
+
+{ #category : 'building' }
+SkBoardElement >> addSeamsOf: aCell [
+	"A thin line around the sides of the column of aCell at each level, so that a person counts how high a cliff is."
+
+	| corners |
+	corners := projection cornersOfCell: aCell.
+	1 to: (map heightAt: aCell) - 1 do: [ :level |
+			| line |
+			line := { 4. 3. 2 } collect: [ :each | (corners at: each) + (self lift: level) ].
+			self addPolygon: line , (line reversed collect: [ :each | each + (0 @ 1) ]) color: (Color black alpha: 0.3) ]
 ]
 
 { #category : 'accessing' }
@@ -401,6 +417,7 @@ SkBoardElement >> initialize [
 	"IsoMapElement takes any button for a click: I tell the right one apart. The second of two quick clicks comes as a double click only (see TacControl>>initialize): it is a click on a cell like any other."
 
 	super initialize.
+	rotation := 0.
 	cellAction := [ :cell |  ].
 	secondaryAction := [ :cellOrNil |  ].
 	hoverAction := [ :cellOrNil |  ].
@@ -432,9 +449,10 @@ SkBoardElement >> isTint: aChild [
 
 { #category : 'accessing' }
 SkBoardElement >> map: aBoardMap [
-	"Also take the background of the map's biome."
+	"Also take the background of the map's biome, and turn the map as I was turned."
 
 	self background: (SkBiomePalette of: aBoardMap biome) background.
+	aBoardMap rotation: rotation.
 	super map: aBoardMap
 ]
 
@@ -472,7 +490,7 @@ SkBoardElement >> newArrowFrom: aCell to: anotherCell [
 
 { #category : 'private' }
 SkBoardElement >> newBeaconOf: aCell heldBy: aTeamOrNil [
-	"A ring on the top face of aCell, in the colour of the team that holds its beacon, grey when it is free. It is wide, so that it shows around a fighter standing there."
+	"A ring on the top face of aCell, in the colour of the team that holds its beacon, pale on a dark disc when it is free, to show on sand and stone. It is wide, so that it shows around a fighter standing there."
 
 	| corners middle extent color |
 	corners := self topOfCell: aCell.
@@ -483,7 +501,7 @@ SkBoardElement >> newBeaconOf: aCell heldBy: aTeamOrNil [
 		  geometry: BlEllipseGeometry new;
 		  extent: extent;
 		  position: middle - (extent / 2);
-		  background: (color alpha: 0.3);
+		  background: (aTeamOrNil ifNil: [ Color black alpha: 0.5 ] ifNotNil: [ color alpha: 0.3 ]);
 		  border: (BlBorder paint: color width: 3);
 		  yourself
 ]
@@ -622,6 +640,18 @@ SkBoardElement >> newViewport [
 	^ viewport
 ]
 
+{ #category : 'showing' }
+SkBoardElement >> newViewportRotatedBy: aBlock [
+	"As newViewport, with a button in its corner that evaluates aBlock: it should send me rotateIn:, once nothing slides on me."
+
+	| viewport |
+	viewport := self newViewport.
+	viewport addChild: ((TacButton quietLabel: 'Rotate' do: aBlock)
+			 position: 12 @ 12;
+			 yourself).
+	^ viewport
+]
+
 { #category : 'accessing' }
 SkBoardElement >> noteTags [
 
@@ -699,6 +729,17 @@ SkBoardElement >> resetPicking [
 
 	super resetPicking.
 	self resetMarkers
+]
+
+{ #category : 'showing' }
+SkBoardElement >> rotateIn: aViewport [
+	"Turn the board a quarter turn clockwise, for a person to see what a cliff hides, and fill aViewport again. The same fighter stays selected. The pointer is over another cell now: nothing is hovered until it moves."
+
+	rotation := rotation + 1 \\ 4.
+	self hoverCell: nil.
+	map rotation: rotation.
+	self redrawKeepingSelection.
+	self fitIn: aViewport
 ]
 
 { #category : 'aiming' }

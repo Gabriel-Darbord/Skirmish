@@ -82,8 +82,8 @@ SkMission class >> theCinderGate [
 	^ (self
 		   named: 'The cinder gate'
 		   rows:
-			   #( '00000001000000000' '00000012100000000' '00000001000011100' '00000000000122210' '00000000000123321' '00000000000123421'
-			      '00000000000123321' '00000000000122210' '00000001000011100' '00000012100000000' '00000001000000000' )
+			   #( '00000000000000000' '00000012100000000' '00000000000001000' '00000000000022222' '00000000000023332' '00000000000123432'
+			      '00000000000023332' '00000000000022222' '00000000000001000' '00000012100000000' '00000000000000000' )
 		   grounds:
 			   #( '....k.......l....' '..........k......' '.........ll......' '....l.....l.k....' '...ll.....l......' '.................'
 			      '...ll.....l......' '....l.....l.k....' '.........ll......' '..........k......' '....k.......l....' )
@@ -98,37 +98,37 @@ SkMission class >> theCinderGate [
 					   (self
 						    foe: 'Vesk'
 						    kit: SkKit guardian
-						    hp: 31
+						    hp: 28
 						    at: 15 @ 6
 						    ai: SkSentryAI).
 					   (self
 						    foe: 'Grim'
 						    kit: SkKit warrior
-						    hp: 16
+						    hp: 14
 						    at: 9 @ 6
 						    ai: SkSentryAI).
 					   (self
 						    foe: 'Hob'
 						    kit: SkKit rogue
-						    hp: 11
+						    hp: 10
 						    at: 8 @ 2
 						    ai: SkSentryAI).
 					   (self
 						    foe: 'Tam'
 						    kit: SkKit ranger
-						    hp: 11
+						    hp: 10
 						    at: 8 @ 10
 						    ai: SkSentryAI).
 					   (self
 						    foe: 'Murk'
 						    kit: SkKit mage
-						    hp: 11
+						    hp: 10
 						    at: 13 @ 5
 						    ai: SkSentryAI).
 					   (self
 						    foe: 'Dob'
 						    kit: SkKit sapper
-						    hp: 11
+						    hp: 10
 						    at: 13 @ 7
 						    ai: SkSentryAI).
 					   (self
@@ -198,10 +198,10 @@ SkMission class >> theMillHill [
 	^ (self
 		   named: 'The mill hill'
 		   rows:
-			   #( '0000000000000' '0000011100000' '0000122210000' '0001233321000' '0001233321000' '0001233321000' '0000122210000'
-			      '0000011100000' '0000000000000' )
+			   #( '0000000000000' '0000000000000' '0000222220000' '0000233320000' '0001233321000' '0000233320000' '0000222220000'
+			      '0000000000000' '0000000000000' )
 		   grounds:
-			   #( '.............' '.............' '.....k.k.....' '....k...k....' '.............' '....k...k....' '.....k.k.....'
+			   #( '.............' '.............' '.....k.k.....' '.............' '.............' '.............' '.....k.k.....'
 			      '.............' '.............' )
 		   biome: #meadow
 		   cast: [
@@ -212,7 +212,7 @@ SkMission class >> theMillHill [
 					   (self
 						    foe: 'Grim'
 						    kit: SkKit warrior
-						    hp: 15
+						    hp: 13
 						    at: 1 @ 3
 						    ai: SkTacticianAI).
 					   (self
@@ -224,7 +224,7 @@ SkMission class >> theMillHill [
 					   (self
 						    foe: 'Rusk'
 						    kit: SkKit warrior
-						    hp: 15
+						    hp: 13
 						    at: 13 @ 3
 						    ai: SkTacticianAI).
 					   (self
@@ -241,7 +241,7 @@ SkMission class >> theMillHill [
 						    ai: SkTacticianAI) } ])
 		  aims: { (SkHoldOutAim team: #red round: 5) };
 		  briefing:
-			  'Nessa, the lamp keeper of the mill, is alone on her hill, and Vesk''s men come from every side. The village will send help, but not before round 5 ends. Keep the hill until then.';
+			  'Nessa, the lamp keeper of the mill, is alone on her hill, and Vesk''s men come from every side. The village will send help, but not before round 5 ends. Two paths lead up, and the rest is cliff. Keep the hill until then.';
 		  closing:
 			  'The men of the village come up the hill with forks and torches, and Vesk''s men run. Nessa has kept a flame from the last beacon alive in a lantern. It must reach the gate of the marsh.';
 		  goals: {
@@ -327,8 +327,8 @@ SkMission class >> theTollTower [
 	^ (self
 		   named: 'The toll tower'
 		   rows:
-			   #( '0000000000000' '0000000111110' '0000000122210' '0000000123321' '0000001234321' '0000000123321' '0000000122210'
-			      '0000000111110' '0000000000000' )
+			   #( '0000000000000' '0000000000100' '0000000222222' '0000000223332' '0000001223432' '0000000223332' '0000000222222'
+			      '0000000000100' '0000000000000' )
 		   grounds:
 			   #( '...b.........' '.......k...k.' '....p........' '.............' '.b...........' '.............' '....p........'
 			      '.......k...k.' '...b.........' )
@@ -377,7 +377,7 @@ SkMission class >> theTollTower [
 						    ai: SkSentryAI) } ])
 		  aims: { (SkFallAim team: #red fighter: 'Captain Rusk') };
 		  briefing:
-			  'Captain Rusk holds the toll tower for Vesk. His men have the height, and a healer. But they are paid by the day: without their captain, they will not fight.';
+			  'Captain Rusk holds the toll tower for Vesk. It has a gate, a stair on each side, and walls nobody climbs. His men have the height, and a healer. But they are paid by the day: without their captain, they will not fight.';
 		  closing: 'Rusk''s men lay down their bows. In his room lies a map of the three fires of the pass, with a cross on each.';
 		  goals: {
 				  SkWinGoal new.
@@ -393,8 +393,8 @@ SkMission class >> threeFires [
 	^ (self
 		   named: 'Three fires'
 		   rows:
-			   #( '000000000000000' '000001000100000' '000012100121000' '000001000010000' '0000000~0000000' '000000~~~000000'
-			      '0000000~0000000' '000001000010000' '000000121000000' '000000010000000' '000000000000000' )
+			   #( '000000000000000' '000000000000000' '000012100121000' '000000000000000' '0000000~0000000' '000000~~~000000'
+			      '0000000~0000000' '000000000000000' '000000121000000' '000000000000000' '000000000000000' )
 		   grounds:
 			   #( '..b.........b..' '...............' '...............' '...k.......k...' '.......k.......' '...............'
 			      '.......k.......' '...k.......k...' '...............' '...............' '..b.........b..' )
@@ -412,13 +412,13 @@ SkMission class >> threeFires [
 					   (self
 						    foe: 'Grim'
 						    kit: SkKit warrior
-						    hp: 14
+						    hp: 17
 						    at: 15 @ 7
 						    ai: SkTacticianAI).
 					   (self
 						    foe: 'Hob'
 						    kit: SkKit rogue
-						    hp: 9
+						    hp: 10
 						    at: 15 @ 4
 						    ai: SkTacticianAI).
 					   (self
@@ -430,13 +430,13 @@ SkMission class >> threeFires [
 					   (self
 						    foe: 'Tam'
 						    kit: SkKit ranger
-						    hp: 9
+						    hp: 10
 						    at: 15 @ 5
 						    ai: SkTacticianAI).
 					   (self
 						    foe: 'Dob'
 						    kit: SkKit sapper
-						    hp: 9
+						    hp: 10
 						    at: 15 @ 8
 						    ai: SkTacticianAI) } ])
 		  briefing:

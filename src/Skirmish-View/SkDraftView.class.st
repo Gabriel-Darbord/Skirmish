@@ -99,12 +99,14 @@ SkDraftView >> newHeader [
 SkDraftView >> newPlacingBoard [
 	"The map with the fighters of both sides on its start cells. The person moves their own."
 
+	| viewport |
 	cells := sheet mapStarts copy.
 	board := SkBoardElement new
 		         whenCellClickedDo: [ :cell | self clickCell: cell ];
 		         yourself.
 	self showFighters.
-	^ board newViewport
+	viewport := board newViewportRotatedBy: [ board rotateIn: viewport ].
+	^ viewport
 ]
 
 { #category : 'building' }

@@ -1,7 +1,7 @@
 "
 I am the IsoTiles map of a battle: its terrain, and an entity for each living fighter, named after it, in its team's colour, with its HP in a badge.
 
-The engine counts cells from 1@1, IsoTiles from 0@0. `boardCellOf:` and `battleCellOf:` convert; nothing else should.
+The engine counts cells from 1@1, IsoTiles from 0@0. A person may also turn the board: my `rotation` is how many quarter turns it shows. `boardCellOf:` and `battleCellOf:` convert; nothing else should.
 
 I hold the action the person chose: a move, or the spell named by `chosenSpell`. `actionOf:at:` makes it for a clicked cell. When IsoMapElement asks `pathsFor:` where a unit may go, I ask the battle whether that action is legal at each cell, and the board tints those cells. The rules stay in the engine.
 
@@ -27,7 +27,8 @@ Class {
 		'viewer',
 		'seenCells',
 		'seenBattle',
-		'hps'
+		'hps',
+		'rotation'
 	],
 	#category : 'Skirmish-View',
 	#package : 'Skirmish-View'
@@ -102,7 +103,15 @@ SkBoardMap >> battle [
 SkBoardMap >> battleCellOf: aCell [
 	"Answer the battle cell that the cell aCell of my grid shows."
 
-	^ aCell + 1
+	| x y width height |
+	x := aCell x.
+	y := aCell y.
+	rotation = 0 ifTrue: [ ^ x + 1 @ (y + 1) ].
+	width := battle terrain width.
+	height := battle terrain height.
+	rotation = 1 ifTrue: [ ^ y + 1 @ (height - x) ].
+	rotation = 2 ifTrue: [ ^ width - x @ (height - y) ].
+	^ width - y @ (x + 1)
 ]
 
 { #category : 'beacons' }
@@ -141,7 +150,15 @@ SkBoardMap >> blocksSightAt: aCell [
 SkBoardMap >> boardCellOf: aCell [
 	"Answer the cell of my grid that shows the battle cell aCell."
 
-	^ aCell - 1
+	| x y width height |
+	x := aCell x.
+	y := aCell y.
+	rotation = 0 ifTrue: [ ^ x - 1 @ (y - 1) ].
+	width := battle terrain width.
+	height := battle terrain height.
+	rotation = 1 ifTrue: [ ^ height - y @ (x - 1) ].
+	rotation = 2 ifTrue: [ ^ width - x @ (height - y) ].
+	^ y - 1 @ (width - x)
 ]
 
 { #category : 'actions' }
@@ -190,7 +207,21 @@ SkBoardMap >> copyCell: aCell [
 			self at: aCell put: #water.
 			^ self heightAt: aCell put: 0 ].
 	self heightAt: aCell put: (ground heightAt: cell) + 1.
-	(ground heightAt: cell) >= 2 ifTrue: [ self at: aCell put: #stone ]
+	self at: aCell put: ((ground heightAt: cell) >= 2
+			 ifTrue: [ #stone ]
+			 ifFalse: [ #grass ])
+]
+
+{ #category : 'initialization' }
+SkBoardMap >> copyTerrain [
+	"My grid is that of the battle, turned as my rotation says: a quarter turn swaps its width and its height."
+
+	| ground |
+	ground := battle terrain.
+	self extent: (rotation even
+			 ifTrue: [ ground width @ ground height ]
+			 ifFalse: [ ground height @ ground width ]).
+	self cellsDo: [ :cell | self copyCell: cell ]
 ]
 
 { #category : 'statuses' }
@@ -316,6 +347,13 @@ SkBoardMap >> hpOf: aName [
 	^ hps at: aName
 ]
 
+{ #category : 'initialization' }
+SkBoardMap >> initialize [
+
+	super initialize.
+	rotation := 0
+]
+
 { #category : 'sight' }
 SkBoardMap >> isFogged [
 	"Whether I hide what my viewer does not see: only on a map with fog, for a team."
@@ -429,6 +467,25 @@ SkBoardMap >> removeEntityNamed: aName [
 	^ entities remove: (self entityNamed: aName)
 ]
 
+{ #category : 'accessing' }
+SkBoardMap >> rotation [
+	"How many quarter turns, clockwise, my grid shows the battle with: 0 to 3. A cliff hides what is right behind it, so a person turns the board to see there."
+
+	^ rotation
+]
+
+{ #category : 'accessing' }
+SkBoardMap >> rotation: aNumber [
+	"Turn my grid to aNumber quarter turns, 0 to 3, and my entities with it."
+
+	| cells |
+	aNumber = rotation ifTrue: [ ^ self ].
+	cells := entities collect: [ :each | self battleCellOf: each position ].
+	rotation := aNumber.
+	self copyTerrain.
+	entities with: cells do: [ :each :cell | each position: (self boardCellOf: cell) ]
+]
+
 { #category : 'beacons' }
 SkBoardMap >> score: aNumber for: aTeam [
 	"aTeam has aNumber points in all."
@@ -463,8 +520,7 @@ SkBoardMap >> setBattle: aBattle [
 	"Copy the terrain of aBattle with its grounds, its beacons and the points, and add an entity for each living fighter, in its team's colour, with its HP and the kinds of its statuses. No AI noted anything yet. I show all until a viewer is set."
 
 	battle := aBattle.
-	self extent: aBattle terrain width @ aBattle terrain height.
-	self cellsDo: [ :cell | self copyCell: cell ].
+	self copyTerrain.
 	grounds := Dictionary new.
 	aBattle terrain cellsDo: [ :cell | (aBattle groundAt: cell) ifNotNil: [ :ground | grounds at: cell put: ground ] ].
 	beaconHolders := OrderedDictionary new.

@@ -7,7 +7,7 @@ Outside apply:, I am read-only, and so are my fighters, their spells and positio
 
 The turn order sorts the fighters by initiative, highest first, and stays the same for the whole fight. When its turn starts, a fighter gets all its AP and MP back. A turn ends with SkEndTurn, or by itself after 20 actions. A team with no fighter alive loses. I may also have aims (SkAim), which end me when they are met: a fighter falls, reaches a place, or a round ends. From round 12 on, later on a large map, fighters tire: each loses more HP every round, so no fight lasts for ever.
 
-A spell with an area hits every living fighter in it, in turn order (`fightersHitBy:at:`). I look for a winner once all are hit: a blast that leaves nobody alive is a draw. A spell may push or pull the fighter it hits, or make its caster leap.
+A spell with an area hits every living fighter in it, in turn order (`fightersHitBy:at:`). I look for a winner once all are hit: a blast that leaves nobody alive is a draw. A spell may push or pull the fighter it hits, or make its caster leap. A cliff, 2 height levels or more, stops a push as a wall does; pushed off one, a fighter falls, and it hurts. A leap climbs 2 levels at most.
 
 Each fighter has a controller, a person's at first. control:with: switches it, during the fight too; it changes no rule. play lets the fighters played by AIs act until a person's turn comes or the battle ends. See my class-side examples for whole fights without a window.
 "
@@ -370,6 +370,13 @@ SkBattle >> canLay: aGround at: aCell [
 				  (self groundAt: aCell) isNil and: [ (aGround isWalkable and: [ aGround stopsMoves not ]) or: [ (self isTaken: aCell) not ] ] ] ]
 ]
 
+{ #category : 'testing' }
+SkBattle >> canPushFrom: aCell to: anotherCell [
+	"Whether a push or a pull may take a fighter from aCell to its neighbour anotherCell: it can land there, and it is no cliff to climb."
+
+	^ (self canLandOn: anotherCell) and: [ (terrain climbFrom: aCell to: anotherCell) <= 1 ]
+]
+
 { #category : 'spells' }
 SkBattle >> cellsHitBy: aSpell at: aCell [
 	"The cells of the map a cast of aSpell at aCell would hit, in reading order."
@@ -427,7 +434,7 @@ SkBattle >> checkCast: aCast [
 	(spell reachesDistance: (terrain distanceFrom: fighter position to: aCast cell)) ifFalse: [
 		self refuse: 'the cell is out of range' ].
 	(self hasLineOfSightFrom: fighter position to: aCast cell) ifFalse: [ self refuse: 'the line of sight is blocked' ].
-	(spell isLeap and: [ (self canLandOn: aCast cell) not ]) ifTrue: [ self refuse: 'nobody can land there' ].
+	spell isLeap ifTrue: [ self checkLandingOf: fighter at: aCast cell ].
 	(spell laysGround and: [ spell area = 0 and: [ (self canLay: spell ground at: aCast cell) not ] ]) ifTrue: [
 		self refuse: ('a {1} cannot be laid there' format: { spell ground name }) ]
 ]
@@ -436,6 +443,14 @@ SkBattle >> checkCast: aCast [
 SkBattle >> checkEndTurn: anEndTurn [
 
 	self checkTurnOf: anEndTurn fighterName
+]
+
+{ #category : 'checking' }
+SkBattle >> checkLandingOf: aFighter at: aCell [
+	"A leap lands on a free cell, 2 height levels above its start at most. It comes down from any height."
+
+	(self canLandOn: aCell) ifFalse: [ self refuse: 'nobody can land there' ].
+	(terrain climbFrom: aFighter position to: aCell) > 2 ifTrue: [ self refuse: 'the cell is too high to leap to' ]
 ]
 
 { #category : 'checking' }
@@ -534,6 +549,17 @@ SkBattle >> countDownStatusesOf: aFighter [
 			each turns <= 1
 				ifTrue: [ self end: each kind of: aFighter ]
 				ifFalse: [ aFighter give: (each withTurns: each turns - 1) ] ]
+]
+
+{ #category : 'applying' }
+SkBattle >> crash: aFighter by: aNumber [
+	"A push of aFighter stopped aNumber cells short: it hurts."
+
+	| crash |
+	aNumber = 0 ifTrue: [ ^ self ].
+	crash := SkCrashed fighter: aFighter cells: aNumber.
+	self record: crash.
+	self damage: aFighter by: crash damage
 ]
 
 { #category : 'accessing' }
@@ -701,6 +727,17 @@ SkBattle >> exhaustionOf: aFighter inRound: aNumber [
 	"The HP aFighter loses to exhaustion when its turn starts in round aNumber: none in the first rounds, then a twentieth of its max HP, then two and so on, rounded up."
 
 	^ (aFighter maxHp * (aNumber - self firstRoundOfExhaustion + 1 max: 0) / 20) ceiling
+]
+
+{ #category : 'applying' }
+SkBattle >> fell: aFighter by: aNumber [
+	"aFighter fell aNumber levels: it hurts, then the ground at the foot acts on it."
+
+	| fall |
+	fall := SkFell fighter: aFighter levels: aNumber.
+	self record: fall.
+	self damage: aFighter by: fall damage.
+	aFighter isAlive ifTrue: [ self enter: aFighter at: aFighter position ]
 ]
 
 { #category : 'accessing' }
@@ -993,22 +1030,26 @@ SkBattle >> mayAct: aFighter [
 
 { #category : 'applying' }
 SkBattle >> move: aFighter with: aSpell from: aCell [
-	"Push aFighter away from aCell, or pull it toward aCell, along the row or column they share: a cell at a time, while the next cell is one it can land on. A ground that acts on it as it enters ends the move so far, then may stop it. A push stopped early by a cell it cannot land on deals 1 damage for each cell left; a pull, none."
+	"Push aFighter away from aCell, or pull it toward aCell, along the row or column they share: a cell at a time, while the next cell is one it can be pushed to. Off a cliff, it falls, which ends the move. A ground that acts on it as it enters ends the move so far, then may stop it. A push stopped early by a cell it cannot take ends in a crash (see crash:by:); a pull, in nothing."
 
-	| step from left |
+	| step from left drop |
 	step := SkTerrain stepFrom: aCell toward: aFighter position ifNotInLine: [ ^ self ].
 	aSpell isPulling ifTrue: [ step := step negated ].
 	from := aFighter position.
 	left := aSpell push abs.
-	[ left > 0 and: [ self canLandOn: aFighter position + step ] ] whileTrue: [
+	[ left > 0 and: [ self canPushFrom: aFighter position to: aFighter position + step ] ] whileTrue: [
+			drop := terrain climbFrom: aFighter position + step to: aFighter position.
 			aFighter placeAt: aFighter position + step.
 			left := left - 1.
+			drop > 1 ifTrue: [
+					self recordPushOf: aFighter from: from with: aSpell.
+					^ self fell: aFighter by: drop ].
 			(self groundActsOn: aFighter enteringAt: aFighter position) ifTrue: [
 					self recordPushOf: aFighter from: from with: aSpell.
 					from := aFighter position.
 					(self enter: aFighter at: from) ifFalse: [ ^ self ] ] ].
 	self recordPushOf: aFighter from: from with: aSpell.
-	(aSpell isPushing and: [ left > 0 ]) ifTrue: [ self damage: aFighter by: left ]
+	aSpell isPushing ifTrue: [ self crash: aFighter by: left ]
 ]
 
 { #category : 'AI hooks' }

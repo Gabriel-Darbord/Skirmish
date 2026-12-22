@@ -49,6 +49,28 @@ SkForecastTest >> legalActionsOf: aFighter in: aBattle [
 ]
 
 { #category : 'tests' }
+SkForecastTest >> testACrashAndAFallAreTold [
+
+	| terrain fight forecast |
+	forecast := (self forecastOfCasting: (self bolt withPush: 3) at: 3 @ 1) changes first.
+	self assert: (forecast text includesSubstring: ', crashes').
+	terrain := SkTerrain rows: #( '3300' ).
+	fight := SkBattle terrain: terrain fighters: {
+			         ((SkFighter named: 'Ann' team: #red)
+				          initiative: 2;
+				          position: 1 @ 1;
+				          addSpell: (self strike withPush: 1);
+				          yourself).
+			         ((SkFighter named: 'Bob' team: #blue)
+				          maxHp: 20;
+				          position: 2 @ 1;
+				          yourself) }.
+	forecast := (SkForecast of: (fight foresee: (SkCast fighter: 'Ann' spell: 'Strike' at: 2 @ 1))) changes first.
+	self assert: forecast lost equals: self strike damage + 4.
+	self assert: (forecast text endsWith: ', falls')
+]
+
+{ #category : 'tests' }
 SkForecastTest >> testALeapTellsWhereTheCasterLands [
 
 	| leap |

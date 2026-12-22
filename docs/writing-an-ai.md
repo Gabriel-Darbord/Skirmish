@@ -31,7 +31,9 @@ change applies at the next fight.
 - **Explain:** `say:` writes in the panel, `note:at:` on the board.
 
 `aTurn battle` is a copy of the battle: ask it anything, you cannot break the
-fight.
+fight. Its `terrain` knows the map: `heightAt:`, `canStepFrom:to:`,
+`climbFrom:to:`. Where a push ends, and what a crash or a fall costs, `after:`
+tells (see [the rules](playing.md#heights-and-pushes)).
 
 ## The rules
 
