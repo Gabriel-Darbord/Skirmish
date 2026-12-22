@@ -646,7 +646,7 @@ SkBoardElement >> newViewportRotatedBy: aBlock [
 
 	| viewport |
 	viewport := self newViewport.
-	viewport addChild: ((TacButton quietLabel: 'Rotate' do: aBlock)
+	viewport addChild: ((TacButton label: 'Rotate' do: aBlock)
 			 position: 12 @ 12;
 			 yourself).
 	^ viewport
