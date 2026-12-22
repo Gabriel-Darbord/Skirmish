@@ -8,7 +8,7 @@ Groups:
 - ViewTests: the view's tests. They use Bloc's BlSpaceTestCase and the engine tests' SkBlockAI.
 - default: all four.
 
-Until Tactics has a remote, check it out next to Skirmish (see tacticsRepositoryFor:), then:
+Check Tactics out next to Skirmish (see tacticsRepositoryFor:), then:
 
 	Metacello new
 		baseline: 'Skirmish';
@@ -65,14 +65,14 @@ BaselineOfSkirmish >> stopZincLoggingToTranscript [
 
 { #category : 'baselines' }
 BaselineOfSkirmish >> tacticsRepositoryFor: spec [
-	"Tactics has no remote yet: it loads from its checkout next to Skirmish's. Loaded from tonel:///a/b/Skirmish/src, I answer tonel:///a/b/Tactics/src, and the same for gitlocal://, as Iceberg loads. From anywhere else, I cannot tell where Tactics is."
+	"Tactics loads from its checkout next to Skirmish's. Loaded from tonel:///a/b/Skirmish/src, I answer tonel:///a/b/Tactics/src, and the same for gitlocal://, as Iceberg loads. From anywhere else, I cannot tell where Tactics is."
 
 	| url scheme skirmish |
 	url := self packageRepositoryURLForSpec: spec.
 	scheme := #( 'tonel://' 'gitlocal://' ) detect: [ :each | url beginsWith: each ] ifNone: [
 			          self error: 'Skirmish was loaded from "' , url
 				          ,
-				          '": Tactics has no remote yet, so check it out next to Skirmish and load Skirmish from its checkout, with tonel:// or gitlocal://' ].
+				          '": it needs Tactics next to it. Clone both side by side, and load Skirmish from its checkout, with tonel:// or gitlocal://' ].
 	skirmish := (url allButFirst: scheme size) asFileReference.
 	^ scheme , (skirmish parent parent / 'Tactics' / 'src') fullName
 ]
