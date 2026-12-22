@@ -27,3 +27,7 @@ SkGameView open
 
 - [Playing](docs/playing.md): the menu, a fight, saving, updating.
 - [Writing an AI](docs/writing-an-ai.md): your first AI, your first team.
+
+## License
+
+[MIT](LICENSE)
